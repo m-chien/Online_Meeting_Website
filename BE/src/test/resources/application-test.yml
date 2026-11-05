@@ -1,0 +1,18 @@
+spring:
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/meetspacetest
+    redis:
+      repositories:
+        enabled: false
+
+meetspace:
+  jwt:
+    secret: 0123456789012345678901234567890123456789012345678901234567890123
+    access-token-expiration-ms: 900000
+    refresh-token-expiration-ms: 604800000
+  livekit:
+    url: https://livekit.example.com
+    api-key: test-api-key
+    api-secret: test-api-secret-key-that-is-long-enough-for-testing
+    token-ttl-seconds: 3600
