@@ -10,6 +10,8 @@ interface MeetingInfoPanelProps {
   meetingTitle: string;
   roomId: string;
   passcode?: string;
+  isRoomLocked?: boolean;
+  transportProvider?: string;
   onClose: () => void;
 }
 
@@ -17,6 +19,8 @@ export function MeetingInfoPanel({
   meetingTitle,
   roomId,
   passcode = "839-201",
+  isRoomLocked = false,
+  transportProvider = "WEBRTC_MESH",
   onClose,
 }: MeetingInfoPanelProps) {
   const [copiedLink, setCopiedLink] = React.useState(false);
@@ -138,6 +142,16 @@ export function MeetingInfoPanel({
               ? "Tất cả luồng âm thanh, video và chia sẻ màn hình được mã hóa trực tiếp giữa các thiết bị trong phòng."
               : "All audio, video, and screen streams are encrypted directly between participants."}
           </p>
+          <div className="pt-2 border-t border-paper/10 flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-paper/75">
+            <span className="px-2 py-0.5 rounded-sm bg-room-soft border border-paper/15">
+              {transportProvider === "LIVEKIT" ? "SFU: LiveKit" : "WebRTC P2P + STUN/TURN"}
+            </span>
+            {isRoomLocked && (
+              <span className="px-2 py-0.5 rounded-sm bg-accent/20 text-accent border border-accent/50">
+                {isVietnamese ? "Phòng đang khóa" : "Room Locked"}
+              </span>
+            )}
+          </div>
         </div>
       </div>
     </aside>

@@ -42,8 +42,10 @@ public class ParticipantService {
     private final LiveKitService liveKitService;
 
     private Meeting findMeeting(final String meetingId) {
-        return meetingRepository.findById(meetingId)
-                .or(() -> meetingRepository.findByMeetingCode(meetingId))
+        final String key = meetingId != null ? meetingId.trim() : "";
+        return meetingRepository.findById(key)
+                .or(() -> meetingRepository.findByMeetingCode(key))
+                .or(() -> meetingRepository.findByMeetingCodeIgnoreCase(key))
                 .orElseThrow(() -> new ResourceNotFoundException("Meeting", "id or code", meetingId));
     }
 
@@ -65,8 +67,12 @@ public class ParticipantService {
         }
 
         // Determine participant display name and role
-        final boolean isHost = user != null && meeting.getHost().getId().equals(user.getId());
+        final boolean isHost = user != null && meeting.getHost() != null && meeting.getHost().getId().equals(user.getId());
         final ParticipantRole role = isHost ? ParticipantRole.HOST : ParticipantRole.PARTICIPANT;
+
+        if (meeting.isLocked() && !isHost) {
+            throw new BusinessException("ROOM_LOCKED", "Phòng họp đã bị chủ phòng khóa.", HttpStatus.FORBIDDEN);
+        }
 
         String displayName = request.getDisplayName();
         if (displayName == null || displayName.isBlank()) {
@@ -80,12 +86,23 @@ public class ParticipantService {
             meetingRepository.save(meeting);
         }
 
-        // Check if an active session already exists for this user with the same display name
+        // Reuse same-name active row, or claim the initial createInstantMeeting Host placeholder once
         MeetingParticipant participant = null;
+        final String resolvedDisplayName = displayName;
         if (user != null) {
-            final Optional<MeetingParticipant> existing = participantRepository.findByMeetingAndUserAndStatus(meeting, user, ParticipantStatus.JOINED);
-            if (existing.isPresent() && existing.get().getDisplayName().equalsIgnoreCase(displayName)) {
+            final String accountDefaultName = user.getFullName() != null ? user.getFullName() : "";
+            final List<MeetingParticipant> existingList = participantRepository
+                    .findAllByMeetingAndUserAndStatusOrderByJoinedAtDesc(meeting, user, ParticipantStatus.JOINED);
+            final Optional<MeetingParticipant> existing = existingList.stream()
+                    .filter(p -> p.getDisplayName().equalsIgnoreCase(resolvedDisplayName)
+                            || (isHost && !accountDefaultName.isBlank() && p.getDisplayName().equalsIgnoreCase(accountDefaultName)))
+                    .findFirst();
+            if (existing.isPresent()) {
                 participant = existing.get();
+                if (!resolvedDisplayName.isBlank() && !resolvedDisplayName.equals(participant.getDisplayName())) {
+                    participant.setDisplayName(resolvedDisplayName);
+                    participant = participantRepository.save(participant);
+                }
             }
         }
 

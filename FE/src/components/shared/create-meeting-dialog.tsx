@@ -3,8 +3,6 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
-  Copy,
-  Check,
   Calendar,
   Video,
   Lock,
@@ -42,30 +40,14 @@ export function CreateMeetingDialog({
   const [meetingType, setMeetingType] = React.useState<"instant" | "scheduled">("instant");
   const [title, setTitle] = React.useState("");
   const [waitingRoomEnabled, setWaitingRoomEnabled] = React.useState(false);
-  const [copied, setCopied] = React.useState(false);
-  const [roomId, setRoomId] = React.useState("msp-849-102");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
   const handleOpenChange = (isOpen: boolean) => {
     if (isOpen) {
-      setCopied(false);
       setErrorMessage(null);
-      setRoomId(`msp-${Date.now().toString().slice(-6, -3)}-${Date.now().toString().slice(-3)}`);
     }
     onOpenChange(isOpen);
-  };
-
-  const meetingLink =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/meeting/${roomId}`
-      : `/meeting/${roomId}`;
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(meetingLink);
-    setCopied(true);
-    toast(isVietnamese ? "Đã chép đường dẫn phòng." : "Room link copied.");
-    window.setTimeout(() => setCopied(false), 2000);
   };
 
   const handleCreateMeeting = async () => {
@@ -106,10 +88,15 @@ export function CreateMeetingDialog({
         if (onSuccess) onSuccess();
         router.push(`/meetings?created=${meeting.meetingCode}`);
       }
-    } catch {
-      onOpenChange(false);
-      if (onSuccess) onSuccess();
-      router.push(`/meeting/${roomId}?title=${encodeURIComponent(finalTitle)}`);
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : isVietnamese
+          ? "Không thể tạo phòng họp. Vui lòng kiểm tra kết nối máy chủ hoặc đăng nhập lại."
+          : "Could not create meeting room. Please check backend connection or sign in again.";
+      setErrorMessage(msg);
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -173,36 +160,10 @@ export function CreateMeetingDialog({
             />
           </div>
 
-          <div>
-            <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
-              {t.meetingInfoLink}
-            </label>
-            <div className="flex items-center gap-2">
-              <Input
-                readOnly
-                value={meetingLink}
-                className="bg-paper-deep/60 font-mono text-xs text-ink-soft h-10"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="default"
-                onClick={handleCopy}
-                className="shrink-0 flex items-center gap-1.5 text-xs h-10"
-              >
-                {copied ? (
-                  <>
-                    <Check className="w-4 h-4 text-moss" strokeWidth={1.5} />
-                    <span>{t.linkCopied}</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-4 h-4" strokeWidth={1.5} />
-                    <span>{t.copyLink}</span>
-                  </>
-                )}
-              </Button>
-            </div>
+          <div className="bg-paper-deep/60 border border-line px-3.5 py-2.5 rounded-sm font-mono text-[11px] text-ink-soft">
+            {isVietnamese
+              ? "Mã chuyến & đường dẫn phòng họp (vd. msp-xxx-xxx) sẽ được cấp tự động ngay khi khởi tạo."
+              : "A unique meeting code and room link will be generated automatically once created."}
           </div>
 
           {/* Waiting Room Option */}

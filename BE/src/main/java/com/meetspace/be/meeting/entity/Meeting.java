@@ -66,6 +66,9 @@ public class Meeting {
     @Builder.Default
     private boolean allowRecording = true;
 
+    @Builder.Default
+    private boolean locked = false;
+
     @DBRef
     private AppUser host;
 

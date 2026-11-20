@@ -30,6 +30,17 @@ public class AppUser {
 
     private String avatarUrl;
 
+    private String bio;
+
+    @Builder.Default
+    private boolean emailNotifs = true;
+
+    @Builder.Default
+    private boolean reminderNotifs = true;
+
+    @Builder.Default
+    private boolean pushNotifs = false;
+
     @Builder.Default
     private AccountRole accountRole = AccountRole.USER;
 

@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Plus, Users } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -127,35 +128,17 @@ export default function SchedulePage() {
       };
 
       setScheduledList((prev) => [newMeeting, ...prev]);
-    } catch {
-      const code = `msp-${Math.floor(100 + Math.random() * 900)}`;
-      const fallbackMeeting = {
-        id: `scheduled-${Date.now()}`,
-        roomId: code,
-        title,
-        description,
-        host: { id: "user-current", name: "Bạn", email: "" },
-        startTime,
-        endTime,
-        duration: "60 phút",
-        status: "upcoming" as const,
-        meetingLink: `/meeting/${code}`,
-        participants: [
-          {
-            id: "u1",
-            name: "Bạn",
-            email: "",
-            role: "Host" as const,
-            isMuted: false,
-            isCameraOff: false,
-          },
-        ],
-      };
-      setScheduledList((prev) => [fallbackMeeting, ...prev]);
-    } finally {
       setScheduleDialogOpen(false);
       setTitle("");
       setDescription("");
+    } catch (err) {
+      toast.error(
+        err instanceof Error && err.message
+          ? err.message
+          : isVietnamese
+          ? "Không thể tạo lịch họp. Vui lòng kiểm tra kết nối máy chủ."
+          : "Could not schedule meeting. Please check backend connection."
+      );
     }
   };
 

@@ -12,8 +12,10 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1/users")
@@ -39,6 +41,16 @@ public class UserController {
         final String currentUserId = SecurityUtils.getCurrentUserId();
         final UserResponse response = userService.updateProfile(currentUserId, request);
         return ResponseEntity.ok(ApiResponse.ok("Profile updated successfully", response));
+    }
+
+    @PostMapping(value = "/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Upload and save user avatar image")
+    public ResponseEntity<ApiResponse<UserResponse>> uploadAvatar(
+            @RequestParam("file") final MultipartFile file
+    ) {
+        final String currentUserId = SecurityUtils.getCurrentUserId();
+        final UserResponse response = userService.updateAvatar(currentUserId, file);
+        return ResponseEntity.ok(ApiResponse.ok("Avatar updated successfully", response));
     }
 
     @GetMapping("/search")

@@ -41,6 +41,10 @@ export class MeetingStompService {
   private httpPollTimer: ReturnType<typeof setInterval> | null = null;
   private lastSignalSeq = 0;
   private httpFallbackActive = false;
+  private initialPollDone = false;
+  private readyNotified = false;
+  private seenSignalKeys: string[] = [];
+  private seenSignalSet = new Set<string>();
 
   constructor(
     meetingId: string,
@@ -89,7 +93,10 @@ export class MeetingStompService {
       debug: () => {},
       onConnect: () => {
         this.isConnected = true;
-        this.onStatusChange?.(true);
+        if (!this.readyNotified) {
+          this.readyNotified = true;
+          this.onStatusChange?.(true);
+        }
 
         const chatTopic = `/topic/meetings/${this.meetingId}/messages`;
         this.chatSubscription =
@@ -107,7 +114,7 @@ export class MeetingStompService {
           this.client?.subscribe(webrtcTopic, (msg: IMessage) => {
             try {
               const signal: WebRTCSignal = JSON.parse(msg.body);
-              this.onSignalReceived?.(signal);
+              this.dispatchSignalDeduped(signal);
             } catch (err) {
               console.warn("Failed to parse WebRTC signal", err);
             }
@@ -135,14 +142,29 @@ export class MeetingStompService {
     }
   }
 
+  private dispatchSignalDeduped(signal: WebRTCSignal) {
+    if (!signal || !this.onSignalReceived) return;
+    if (signal.type === "offer" || signal.type === "answer") {
+      const sdpKey = `${signal.type}|${signal.senderId}|${signal.targetId || "*"}|${(signal.sdp?.sdp || "").slice(0, 140)}`;
+      if (this.seenSignalSet.has(sdpKey)) return;
+      this.seenSignalSet.add(sdpKey);
+      this.seenSignalKeys.push(sdpKey);
+      if (this.seenSignalKeys.length > 200) {
+        const oldest = this.seenSignalKeys.shift();
+        if (oldest) this.seenSignalSet.delete(oldest);
+      }
+    }
+    this.onSignalReceived(signal);
+  }
+
   private startHttpSignalPolling() {
     if (this.httpPollTimer || !this.onSignalReceived) return;
     this.httpFallbackActive = true;
 
     const poll = async () => {
       if (!this.httpFallbackActive) return;
-      // Only rely on HTTP poll when WebSocket STOMP isn't connected
-      if (this.isConnected) return;
+      // Only rely on HTTP poll once initial baseline is set when WebSocket STOMP isn't connected
+      if (this.initialPollDone && this.isConnected) return;
 
       try {
         const res = await fetch(
@@ -151,23 +173,43 @@ export class MeetingStompService {
         if (!res.ok) return;
         const json = await res.json();
         const items: HttpSignalEnvelope[] = json?.data || [];
+
+        if (!this.initialPollDone) {
+          // Advance past stale historical offers/answers before this tab joined
+          for (const env of items) {
+            if (env.seq > this.lastSignalSeq) {
+              this.lastSignalSeq = env.seq;
+            }
+          }
+          this.initialPollDone = true;
+          if (!this.readyNotified) {
+            this.readyNotified = true;
+            this.onStatusChange?.(true);
+          }
+          return;
+        }
+
         for (const env of items) {
           if (env.seq > this.lastSignalSeq) {
             this.lastSignalSeq = env.seq;
           }
           if (env.signal) {
-            this.onSignalReceived?.(env.signal);
+            this.dispatchSignalDeduped(env.signal);
           }
         }
       } catch {
-        // Ignore transient poll errors
+        if (!this.initialPollDone) {
+          this.initialPollDone = true;
+          if (!this.readyNotified) {
+            this.readyNotified = true;
+            this.onStatusChange?.(true);
+          }
+        }
       }
     };
 
-    // Immediate notify so HTTP-only peers fire join right away
-    this.onStatusChange?.(true);
-    poll();
-    this.httpPollTimer = setInterval(poll, 1000);
+    void poll();
+    this.httpPollTimer = setInterval(poll, 800);
   }
 
   public sendMessage(payload: StompChatPayload) {

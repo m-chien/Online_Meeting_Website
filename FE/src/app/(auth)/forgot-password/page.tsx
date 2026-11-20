@@ -2,24 +2,81 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Mail, ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Mail, ArrowLeft, ArrowRight, CheckCircle2, KeyRound, Lock } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MeetSpaceLogo } from "@/components/ui/brand-icons";
+import { authApi } from "@/lib/api";
 
-export default function ForgotPasswordPage() {
+function ForgotPasswordForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const tokenFromQuery = searchParams.get("token") || "";
+
+  const [step, setStep] = React.useState<"request" | "reset" | "done">(
+    tokenFromQuery ? "reset" : "request"
+  );
   const [email, setEmail] = React.useState("");
-  const [isSent, setIsSent] = React.useState(false);
+  const [resetToken, setResetToken] = React.useState(tokenFromQuery);
+  const [devHintToken, setDevHintToken] = React.useState<string | null>(null);
+  const [newPassword, setNewPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleRequestSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) return;
+    if (!email.trim()) return;
+    setErrorMsg(null);
     setLoading(true);
-    window.setTimeout(() => {
+    try {
+      const res = await authApi.forgotPassword(email.trim());
+      if (res?.devResetToken) {
+        setDevHintToken(res.devResetToken);
+        setResetToken(res.devResetToken);
+      }
+      setStep("reset");
+      toast.success("Đã gửi mã khôi phục mật khẩu");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Không thể gửi yêu cầu lúc này.";
+      setErrorMsg(msg);
+      toast.error(msg);
+    } finally {
       setLoading(false);
-      setIsSent(true);
-    }, 600);
+    }
+  };
+
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    if (!resetToken.trim()) {
+      setErrorMsg("Vui lòng nhập mã xác nhận.");
+      return;
+    }
+    if (newPassword.length < 6) {
+      setErrorMsg("Mật khẩu mới cần tối thiểu 6 ký tự.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setErrorMsg("Mật khẩu xác nhận không khớp.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await authApi.resetPassword(resetToken.trim(), newPassword);
+      setStep("done");
+      toast.success("Đặt lại mật khẩu thành công");
+      window.setTimeout(() => router.push("/login"), 2200);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Mã xác nhận không hợp lệ hoặc đã hết hạn.";
+      setErrorMsg(msg);
+      toast.error(msg);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -35,22 +92,117 @@ export default function ForgotPasswordPage() {
             Đặt lại <em className="italic text-accent font-normal">mật khẩu</em>
           </h1>
           <p className="text-xs text-ink-soft mt-1.5 leading-relaxed">
-            Nhập địa chỉ email của bạn, chúng tôi sẽ gửi liên kết hướng dẫn để đặt lại mật khẩu tài khoản.
+            {step === "request"
+              ? "Nhập địa chỉ email của bạn, hệ thống sẽ tạo mã xác nhận khôi phục mật khẩu (có hiệu lực 15 phút)."
+              : step === "reset"
+              ? "Nhập mã xác nhận từ email và thiết lập mật khẩu mới cho tài khoản."
+              : "Mật khẩu tài khoản của bạn đã được cập nhật an toàn."}
           </p>
         </div>
 
-        {isSent ? (
+        {errorMsg && (
+          <div className="p-3 rounded-sm bg-danger/10 border border-danger/40 text-danger text-xs">
+            {errorMsg}
+          </div>
+        )}
+
+        {step === "done" ? (
           <div className="p-4 rounded-sm bg-moss/10 border border-moss/40 text-ink space-y-2">
             <div className="flex items-center gap-2 font-medium text-xs text-moss">
               <CheckCircle2 className="w-4 h-4" strokeWidth={1.5} />
-              <span>Đã ghi nhận yêu cầu khôi phục</span>
+              <span>Đặt lại mật khẩu thành công</span>
             </div>
             <p className="text-xs leading-relaxed text-ink-soft">
-              Nếu email <strong className="text-ink">{email}</strong> đã đăng ký và hệ thống gửi thư đang hoạt động, liên kết đặt lại mật khẩu sẽ được gửi tới hộp thư của bạn.
+              Mật khẩu của bạn đã được cập nhật. Đang chuyển hướng về trang đăng nhập...
             </p>
           </div>
+        ) : step === "reset" ? (
+          <form onSubmit={handleResetSubmit} className="space-y-4">
+            {devHintToken && (
+              <div className="p-3 rounded-sm bg-paper-deep border border-line text-xs space-y-1">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-ink-soft block">
+                  Chế độ phát triển (SMTP chưa cấu hình)
+                </span>
+                <p className="text-ink-soft">
+                  Mã khôi phục: <strong className="font-mono text-ink select-all">{devHintToken}</strong>
+                </p>
+              </div>
+            )}
+
+            <div>
+              <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
+                Mã xác nhận khôi phục
+              </label>
+              <div className="relative">
+                <KeyRound className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
+                <Input
+                  type="text"
+                  required
+                  placeholder="VD: A1B2C3D4E5"
+                  value={resetToken}
+                  onChange={(e) => setResetToken(e.target.value)}
+                  className="pl-9 text-xs h-10 font-mono uppercase"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
+                Mật khẩu mới
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
+                <Input
+                  type="password"
+                  required
+                  minLength={6}
+                  placeholder="Tối thiểu 6 ký tự"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="pl-9 text-xs h-10"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
+                Xác nhận mật khẩu mới
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
+                <Input
+                  type="password"
+                  required
+                  minLength={6}
+                  placeholder="Nhập lại mật khẩu mới"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="pl-9 text-xs h-10"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Button
+                type="submit"
+                variant="accent"
+                disabled={loading}
+                className="w-full h-10 text-xs font-medium flex items-center justify-center gap-2"
+              >
+                <span>{loading ? "Đang cập nhật..." : "Xác nhận đặt lại mật khẩu"}</span>
+                <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
+              </Button>
+              <button
+                type="button"
+                onClick={() => setStep("request")}
+                className="text-xs text-ink-soft hover:text-ink py-1 cursor-pointer"
+              >
+                Gửi lại mã cho email khác
+              </button>
+            </div>
+          </form>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleRequestSubmit} className="space-y-4">
             <div>
               <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
                 Địa chỉ Email
@@ -74,7 +226,7 @@ export default function ForgotPasswordPage() {
               disabled={loading}
               className="w-full h-10 text-xs font-medium flex items-center justify-center gap-2"
             >
-              <span>{loading ? "Đang gửi liên kết..." : "Gửi liên kết đặt lại"}</span>
+              <span>{loading ? "Đang gửi mã..." : "Gửi mã đặt lại mật khẩu"}</span>
               <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
             </Button>
           </form>
@@ -91,5 +243,19 @@ export default function ForgotPasswordPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function ForgotPasswordPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="min-h-screen w-full flex items-center justify-center bg-paper text-ink font-mono text-xs">
+          Đang tải...
+        </div>
+      }
+    >
+      <ForgotPasswordForm />
+    </React.Suspense>
   );
 }

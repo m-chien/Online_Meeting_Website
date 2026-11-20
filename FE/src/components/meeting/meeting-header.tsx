@@ -10,6 +10,8 @@ import {
   Globe,
   Check,
   ShieldCheck,
+  Lock,
+  Unlock,
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import {
@@ -29,6 +31,9 @@ interface MeetingHeaderProps {
   onToggleInfo: () => void;
   infoOpen: boolean;
   stompConnected?: boolean;
+  canModerate?: boolean;
+  isRoomLocked?: boolean;
+  onToggleLock?: () => void;
 }
 
 export function MeetingHeader({
@@ -40,6 +45,9 @@ export function MeetingHeader({
   onToggleInfo,
   infoOpen,
   stompConnected = true,
+  canModerate = false,
+  isRoomLocked = false,
+  onToggleLock,
 }: MeetingHeaderProps) {
   const { language, setLanguage, t, isVietnamese } = useLanguage();
 
@@ -79,6 +87,12 @@ export function MeetingHeader({
               <span className="hidden md:flex items-center gap-1.5 text-paper/75">
                 <span className="w-1.5 h-1.5 rounded-full bg-moss" />
                 {isVietnamese ? "Đang đồng bộ" : "Synced"}
+              </span>
+            )}
+            {isRoomLocked && (
+              <span className="flex items-center gap-1 text-accent">
+                <Lock className="w-3 h-3" strokeWidth={1.5} />
+                {isVietnamese ? "Đã khóa phòng" : "Locked"}
               </span>
             )}
           </div>
@@ -151,6 +165,42 @@ export function MeetingHeader({
             </>
           )}
         </button>
+
+        {canModerate && onToggleLock && (
+          <button
+            type="button"
+            onClick={onToggleLock}
+            title={
+              isRoomLocked
+                ? isVietnamese
+                  ? "Mở khóa phòng"
+                  : "Unlock Room"
+                : isVietnamese
+                ? "Khóa phòng không cho người mới vào"
+                : "Lock Room"
+            }
+            className={`editorial-focus flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border text-xs font-medium transition-colors cursor-pointer ${
+              isRoomLocked
+                ? "bg-accent text-accent-ink border-ink shadow-hard-room"
+                : "bg-room-soft hover:bg-paper/15 border-paper/15 text-paper"
+            }`}
+          >
+            {isRoomLocked ? (
+              <Lock className="w-3.5 h-3.5" strokeWidth={1.5} />
+            ) : (
+              <Unlock className="w-3.5 h-3.5 text-paper/75" strokeWidth={1.5} />
+            )}
+            <span className="hidden lg:inline">
+              {isRoomLocked
+                ? isVietnamese
+                  ? "Đã khóa"
+                  : "Locked"
+                : isVietnamese
+                ? "Khóa phòng"
+                : "Lock"}
+            </span>
+          </button>
+        )}
 
         <button
           type="button"

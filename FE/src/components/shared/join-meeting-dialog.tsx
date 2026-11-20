@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { authApi } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+import { normalizeRoomCode } from "@/lib/utils";
 
 interface JoinMeetingDialogProps {
   open: boolean;
@@ -60,15 +61,10 @@ export function JoinMeetingDialog({
 
   const handleJoin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!meetingCode.trim()) {
+    const code = normalizeRoomCode(meetingCode);
+    if (!code) {
       setError(isVietnamese ? "Vui lòng nhập mã cuộc họp hoặc đường dẫn URL." : "Please enter a valid Meeting ID or link.");
       return;
-    }
-
-    let code = meetingCode.trim();
-    if (code.includes("/")) {
-      const parts = code.replace(/\/+$/, "").split("/");
-      code = parts[parts.length - 1].split("?")[0];
     }
 
     const finalName =
@@ -108,6 +104,9 @@ export function JoinMeetingDialog({
                   setMeetingCode(e.target.value);
                   setError("");
                 }}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 placeholder={isVietnamese ? "Ví dụ: msp-sprint-sync hoặc dán link phòng" : "e.g. msp-sprint-sync or paste URL"}
                 className="font-mono text-sm h-10"
                 autoFocus

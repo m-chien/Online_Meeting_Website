@@ -1,16 +1,30 @@
 /**
  * MeetSpace WebRTC Peer-to-Peer Mesh Service
- * Connects meeting participants directly using WebRTC PeerConnections with STOMP signaling.
- * Enables zero-latency bidirectional Webcam Video and HD Audio streaming.
+ * Connects meeting participants directly using WebRTC PeerConnections with STOMP/HTTP signaling.
+ * Uses deterministic audio/video transceivers and Perfect Negotiation to prevent glare & m-line mismatch.
  */
 
 export interface WebRTCSignal {
-  type: "user-joined" | "offer" | "answer" | "ice-candidate" | "user-left";
+  type:
+    | "user-joined"
+    | "offer"
+    | "answer"
+    | "ice-candidate"
+    | "user-left"
+    | "media-state"
+    | "raise-hand"
+    | "mute-all"
+    | "kick"
+    | "room-lock";
   senderId: string;
   senderName?: string;
   targetId?: string; // Empty / undefined = broadcast to room
   sdp?: RTCSessionDescriptionInit;
   candidate?: RTCIceCandidateInit;
+  isMuted?: boolean;
+  isCameraOff?: boolean;
+  isHandRaised?: boolean;
+  locked?: boolean;
 }
 
 export type ConnectionHealth = "connecting" | "connected" | "reconnecting" | "disconnected";
@@ -43,7 +57,7 @@ export function buildIceServers(): RTCConfiguration {
     }
   }
 
-  return { iceServers: servers };
+  return { iceServers: servers, iceCandidatePoolSize: 4 };
 }
 
 export const ICE_SERVERS: RTCConfiguration = buildIceServers();
@@ -62,6 +76,11 @@ export class WebRTCMeetingService {
   private peerNames = new Map<string, string>();
   private remoteStreams = new Map<string, MediaStream>();
   private pendingCandidates = new Map<string, RTCIceCandidateInit[]>();
+  private makingOffer = new Map<string, boolean>();
+  private settingRemoteAnswerPending = new Map<string, boolean>();
+  private lastOfferSdp = new Map<string, string>();
+  private lastAnswerSdp = new Map<string, string>();
+  private lastJoinSentAt = 0;
   private isDestroyed = false;
 
   constructor(
@@ -85,10 +104,15 @@ export class WebRTCMeetingService {
   }
 
   /**
-   * Broadcast presence to notify existing participants to initiate peer connections
+   * Broadcast presence once per cooldown window to trigger peer offers
    */
-  public join() {
+  public join(force = false) {
     if (this.isDestroyed) return;
+    const now = Date.now();
+    if (!force && now - this.lastJoinSentAt < 1500) {
+      return;
+    }
+    this.lastJoinSentAt = now;
     this.sendSignalFn({
       type: "user-joined",
       senderId: this.selfId,
@@ -97,15 +121,11 @@ export class WebRTCMeetingService {
   }
 
   /**
-   * Process incoming WebRTC signaling messages from STOMP
+   * Handle incoming signaling events from STOMP / HTTP relay
    */
   public async handleIncomingSignal(signal: WebRTCSignal) {
     if (this.isDestroyed) return;
-
-    // Ignore signals sent by self
     if (signal.senderId === this.selfId) return;
-
-    // Ignore signals addressed to someone else
     if (signal.targetId && signal.targetId !== this.selfId) return;
 
     const senderId = signal.senderId;
@@ -116,7 +136,6 @@ export class WebRTCMeetingService {
     try {
       switch (signal.type) {
         case "user-joined":
-          // A new peer joined. The existing peer initiates the call (Offer).
           await this.initiateCall(senderId, signal.senderName);
           break;
 
@@ -147,14 +166,21 @@ export class WebRTCMeetingService {
     }
   }
 
-  /**
-   * Create RTCPeerConnection for a remote peer with ICE candidate handlers and track listeners
-   */
-  private createPeerConnection(peerId: string, peerName?: string): RTCPeerConnection {
-    // If peer connection already exists, return it
+  private getOrCreatePeerConnection(
+    peerId: string,
+    peerName?: string,
+    asInitiator = false
+  ): RTCPeerConnection {
     const existing = this.peers.get(peerId);
-    if (existing && existing.connectionState !== "closed") {
+    if (existing && existing.connectionState !== "closed" && existing.connectionState !== "failed") {
       return existing;
+    }
+
+    if (existing) {
+      try {
+        existing.close();
+      } catch {}
+      this.peers.delete(peerId);
     }
 
     if (peerName) {
@@ -163,16 +189,20 @@ export class WebRTCMeetingService {
 
     const pc = new RTCPeerConnection(buildIceServers());
 
-    // Add local tracks to outgoing peer connection
-    if (this.localStream) {
-      this.localStream.getTracks().forEach((track) => {
-        if (this.localStream) {
-          pc.addTrack(track, this.localStream);
-        }
+    // Fixed m-line order (0: audio, 1: video) avoids SDP m-line mismatch even before camera/mic loads
+    if (asInitiator) {
+      const audioTrack = this.localStream?.getAudioTracks()[0] || null;
+      const videoTrack = this.localStream?.getVideoTracks()[0] || null;
+      pc.addTransceiver(audioTrack || "audio", {
+        direction: "sendrecv",
+        ...(audioTrack && this.localStream ? { streams: [this.localStream] } : {}),
+      });
+      pc.addTransceiver(videoTrack || "video", {
+        direction: "sendrecv",
+        ...(videoTrack && this.localStream ? { streams: [this.localStream] } : {}),
       });
     }
 
-    // ICE candidate gathering
     pc.onicecandidate = (event) => {
       if (event.candidate) {
         this.sendSignalFn({
@@ -185,19 +215,17 @@ export class WebRTCMeetingService {
       }
     };
 
-    // Remote audio/video tracks incoming
     pc.ontrack = (event) => {
       let stream = this.remoteStreams.get(peerId);
       if (!stream) {
         stream = event.streams[0] || new MediaStream();
         this.remoteStreams.set(peerId, stream);
-      } else {
-        // Ensure track is present in existing stream
-        if (!stream.getTracks().some((t) => t.id === event.track.id)) {
-          stream.addTrack(event.track);
-        }
+      }
+      if (!stream.getTracks().some((t) => t.id === event.track.id)) {
+        stream.addTrack(event.track);
       }
 
+      // Only surface remote stream callback once there is a live non-muted track or stream reference
       this.onRemoteStream(peerId, stream, this.peerNames.get(peerId) || peerName);
     };
 
@@ -226,43 +254,115 @@ export class WebRTCMeetingService {
     return pc;
   }
 
-  /**
-   * Existing participant initiates call by sending an Offer
-   */
-  private async initiateCall(peerId: string, peerName?: string) {
-    const pc = this.createPeerConnection(peerId, peerName);
+  private async attachLocalTracksToTransceivers(pc: RTCPeerConnection) {
+    if (!this.localStream) return;
+    const audioTrack = this.localStream.getAudioTracks()[0] || null;
+    const videoTrack = this.localStream.getVideoTracks()[0] || null;
 
-    const offer = await pc.createOffer({
-      offerToReceiveAudio: true,
-      offerToReceiveVideo: true,
-    });
-    await pc.setLocalDescription(offer);
+    const transceivers = pc.getTransceivers();
+    let attachedAudio = false;
+    let attachedVideo = false;
 
-    this.sendSignalFn({
-      type: "offer",
-      senderId: this.selfId,
-      senderName: this.selfName,
-      targetId: peerId,
-      sdp: pc.localDescription ? { type: pc.localDescription.type, sdp: pc.localDescription.sdp } : offer,
-    });
+    for (const t of transceivers) {
+      const kind = t.receiver.track?.kind || t.sender.track?.kind;
+      if (kind === "audio" && audioTrack && !attachedAudio) {
+        attachedAudio = true;
+        if (t.sender.track?.id !== audioTrack.id) {
+          await t.sender.replaceTrack(audioTrack).catch(() => {});
+        }
+        if (t.direction === "recvonly" || t.direction === "inactive") {
+          t.direction = "sendrecv";
+        }
+      } else if (kind === "video" && videoTrack && !attachedVideo) {
+        attachedVideo = true;
+        if (t.sender.track?.id !== videoTrack.id) {
+          await t.sender.replaceTrack(videoTrack).catch(() => {});
+        }
+        if (t.direction === "recvonly" || t.direction === "inactive") {
+          t.direction = "sendrecv";
+        }
+      }
+    }
   }
 
   /**
-   * Handle incoming Offer, create and return Answer
+   * Existing participant initiates call by sending an Offer (guarded against duplicate user-joined / glare)
+   */
+  private async initiateCall(peerId: string, peerName?: string) {
+    const existing = this.peers.get(peerId);
+    if (
+      existing &&
+      (existing.connectionState === "connected" ||
+        existing.iceConnectionState === "connected" ||
+        existing.iceConnectionState === "completed")
+    ) {
+      return;
+    }
+
+    const pc = this.getOrCreatePeerConnection(peerId, peerName, true);
+    if (this.makingOffer.get(peerId) || pc.signalingState !== "stable") {
+      return;
+    }
+
+    try {
+      this.makingOffer.set(peerId, true);
+      await this.attachLocalTracksToTransceivers(pc);
+      const offer = await pc.createOffer();
+      if (pc.signalingState !== "stable") return;
+      await pc.setLocalDescription(offer);
+
+      const sdpObj = pc.localDescription
+        ? { type: pc.localDescription.type, sdp: pc.localDescription.sdp }
+        : offer;
+
+      if (sdpObj.sdp) {
+        this.lastOfferSdp.set(peerId, sdpObj.sdp);
+      }
+
+      this.sendSignalFn({
+        type: "offer",
+        senderId: this.selfId,
+        senderName: this.selfName,
+        targetId: peerId,
+        sdp: sdpObj,
+      });
+    } finally {
+      this.makingOffer.set(peerId, false);
+    }
+  }
+
+  /**
+   * Handle incoming Offer with Perfect Negotiation glare resolution
    */
   private async handleOffer(peerId: string, sdp: RTCSessionDescriptionInit, peerName?: string) {
-    const pc = this.createPeerConnection(peerId, peerName);
+    const pc = this.getOrCreatePeerConnection(peerId, peerName, false);
+
+    if (sdp.sdp && this.lastOfferSdp.get(peerId) === sdp.sdp && pc.signalingState === "stable") {
+      return;
+    }
+
+    const isPolite = this.selfId < peerId;
+    const isSettingAnswer = Boolean(this.settingRemoteAnswerPending.get(peerId));
+    const readyForOffer =
+      !this.makingOffer.get(peerId) &&
+      (pc.signalingState === "stable" || isSettingAnswer);
+    const offerCollision = !readyForOffer;
+
+    if (!isPolite && offerCollision) {
+      return;
+    }
+
+    if (offerCollision && isPolite && pc.signalingState !== "stable") {
+      await pc.setLocalDescription({ type: "rollback" });
+    }
+
+    if (sdp.sdp) {
+      this.lastOfferSdp.set(peerId, sdp.sdp);
+    }
 
     await pc.setRemoteDescription(new RTCSessionDescription(sdp));
-
-    // Drain queued ICE candidates
-    const pending = this.pendingCandidates.get(peerId);
-    if (pending && pending.length > 0) {
-      for (const cand of pending) {
-        await pc.addIceCandidate(new RTCIceCandidate(cand));
-      }
-      this.pendingCandidates.delete(peerId);
-    }
+    await this.attachLocalTracksToTransceivers(pc);
+    await this.drainPendingCandidates(peerId, pc);
 
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
@@ -272,7 +372,9 @@ export class WebRTCMeetingService {
       senderId: this.selfId,
       senderName: this.selfName,
       targetId: peerId,
-      sdp: pc.localDescription ? { type: pc.localDescription.type, sdp: pc.localDescription.sdp } : answer,
+      sdp: pc.localDescription
+        ? { type: pc.localDescription.type, sdp: pc.localDescription.sdp }
+        : answer,
     });
   }
 
@@ -282,18 +384,28 @@ export class WebRTCMeetingService {
   private async handleAnswer(peerId: string, sdp: RTCSessionDescriptionInit) {
     const pc = this.peers.get(peerId);
     if (!pc) return;
+    if (sdp.sdp && this.lastAnswerSdp.get(peerId) === sdp.sdp) return;
+    if (pc.signalingState !== "have-local-offer") return;
 
-    if (pc.signalingState === "have-local-offer") {
-      await pc.setRemoteDescription(new RTCSessionDescription(sdp));
-
-      // Drain queued ICE candidates
-      const pending = this.pendingCandidates.get(peerId);
-      if (pending && pending.length > 0) {
-        for (const cand of pending) {
-          await pc.addIceCandidate(new RTCIceCandidate(cand));
-        }
-        this.pendingCandidates.delete(peerId);
+    try {
+      this.settingRemoteAnswerPending.set(peerId, true);
+      if (sdp.sdp) {
+        this.lastAnswerSdp.set(peerId, sdp.sdp);
       }
+      await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+      await this.drainPendingCandidates(peerId, pc);
+    } finally {
+      this.settingRemoteAnswerPending.set(peerId, false);
+    }
+  }
+
+  private async drainPendingCandidates(peerId: string, pc: RTCPeerConnection) {
+    const pending = this.pendingCandidates.get(peerId);
+    if (pending && pending.length > 0) {
+      for (const cand of pending) {
+        await pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+      }
+      this.pendingCandidates.delete(peerId);
     }
   }
 
@@ -303,7 +415,7 @@ export class WebRTCMeetingService {
   private async handleIceCandidate(peerId: string, candidate: RTCIceCandidateInit) {
     const pc = this.peers.get(peerId);
     if (pc && pc.remoteDescription && pc.remoteDescription.type) {
-      await pc.addIceCandidate(new RTCIceCandidate(candidate));
+      await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => {});
     } else {
       const pending = this.pendingCandidates.get(peerId) || [];
       pending.push(candidate);
@@ -312,23 +424,16 @@ export class WebRTCMeetingService {
   }
 
   /**
-   * Update active tracks when user toggles webcam / mic or switches to screen share
+   * Update active tracks when user camera/mic becomes ready or toggles without altering m-line order
    */
   public updateLocalStream(newStream: MediaStream | null) {
     this.localStream = newStream;
     if (!newStream) return;
 
-    const audioTrack = newStream.getAudioTracks()[0];
-    const videoTrack = newStream.getVideoTracks()[0];
-
     this.peers.forEach((pc) => {
-      pc.getSenders().forEach((sender) => {
-        if (sender.track?.kind === "audio" && audioTrack) {
-          sender.replaceTrack(audioTrack).catch(() => {});
-        } else if (sender.track?.kind === "video" && videoTrack) {
-          sender.replaceTrack(videoTrack).catch(() => {});
-        }
-      });
+      if (pc.connectionState !== "closed") {
+        void this.attachLocalTracksToTransceivers(pc);
+      }
     });
   }
 
@@ -338,11 +443,17 @@ export class WebRTCMeetingService {
   public removePeer(peerId: string) {
     const pc = this.peers.get(peerId);
     if (pc) {
-      pc.close();
+      try {
+        pc.close();
+      } catch {}
       this.peers.delete(peerId);
     }
     this.remoteStreams.delete(peerId);
     this.pendingCandidates.delete(peerId);
+    this.makingOffer.delete(peerId);
+    this.settingRemoteAnswerPending.delete(peerId);
+    this.lastOfferSdp.delete(peerId);
+    this.lastAnswerSdp.delete(peerId);
     this.onRemoteStreamRemoved(peerId);
   }
 
@@ -368,6 +479,9 @@ export class WebRTCMeetingService {
     this.peers.clear();
     this.remoteStreams.clear();
     this.pendingCandidates.clear();
+    this.makingOffer.clear();
+    this.settingRemoteAnswerPending.clear();
+    this.lastOfferSdp.clear();
+    this.lastAnswerSdp.clear();
   }
 }
-

@@ -17,5 +17,12 @@ public class UpdateProfileRequest {
 
     @Size(max = 500, message = "Avatar URL must not exceed 500 characters")
     private String avatarUrl;
+
+    @Size(max = 500, message = "Bio must not exceed 500 characters")
+    private String bio;
+
+    private Boolean emailNotifs;
+    private Boolean reminderNotifs;
+    private Boolean pushNotifs;
 }
 

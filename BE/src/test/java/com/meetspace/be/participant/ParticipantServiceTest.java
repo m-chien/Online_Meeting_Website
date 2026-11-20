@@ -25,6 +25,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -99,8 +100,8 @@ class ParticipantServiceTest {
 
         when(meetingRepository.findById("meeting-10")).thenReturn(Optional.of(sampleMeeting));
         when(userRepository.findById("user-1")).thenReturn(Optional.of(sampleHost));
-        when(participantRepository.findByMeetingAndUserAndStatus(eq(sampleMeeting), eq(sampleHost), eq(ParticipantStatus.JOINED)))
-                .thenReturn(Optional.empty());
+        when(participantRepository.findAllByMeetingAndUserAndStatusOrderByJoinedAtDesc(eq(sampleMeeting), eq(sampleHost), eq(ParticipantStatus.JOINED)))
+                .thenReturn(List.of());
         when(participantRepository.save(any(MeetingParticipant.class))).thenAnswer(i -> {
             MeetingParticipant p = i.getArgument(0);
             p.setId("participant-101");
@@ -128,8 +129,8 @@ class ParticipantServiceTest {
 
         when(meetingRepository.findById("meeting-10")).thenReturn(Optional.of(sampleMeeting));
         when(userRepository.findById("user-2")).thenReturn(Optional.of(sampleGuest));
-        when(participantRepository.findByMeetingAndUserAndStatus(eq(sampleMeeting), eq(sampleGuest), eq(ParticipantStatus.JOINED)))
-                .thenReturn(Optional.empty());
+        when(participantRepository.findAllByMeetingAndUserAndStatusOrderByJoinedAtDesc(eq(sampleMeeting), eq(sampleGuest), eq(ParticipantStatus.JOINED)))
+                .thenReturn(List.of());
         when(participantRepository.save(any(MeetingParticipant.class))).thenAnswer(i -> {
             MeetingParticipant p = i.getArgument(0);
             p.setId("participant-102");

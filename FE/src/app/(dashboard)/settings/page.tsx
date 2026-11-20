@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { authApi, userApi } from "@/lib/api";
+import { authApi, userApi, type ApiSession } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { useAppTheme, type AppTheme } from "@/lib/theme";
 
@@ -28,6 +28,9 @@ export default function SettingsPage() {
   const { language, setLanguage, t, isVietnamese } = useLanguage();
   const { theme, setTheme } = useAppTheme();
   const [activeTab, setActiveTab] = React.useState<"profile" | "av" | "appearance" | "notifications" | "security">("profile");
+
+  const avatarInputRef = React.useRef<HTMLInputElement | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = React.useState(false);
 
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
@@ -40,6 +43,15 @@ export default function SettingsPage() {
   );
   const [savedSuccess, setSavedSuccess] = React.useState(false);
 
+  const [sessions, setSessions] = React.useState<ApiSession[]>([]);
+  const [currentPassword, setCurrentPassword] = React.useState("");
+  const [newPassword, setNewPassword] = React.useState("");
+  const [changingPassword, setChangingPassword] = React.useState(false);
+
+  const [emailNotifs, setEmailNotifs] = React.useState(true);
+  const [reminderNotifs, setReminderNotifs] = React.useState(true);
+  const [pushNotifs, setPushNotifs] = React.useState(false);
+
   React.useEffect(() => {
     authApi
       .getMe()
@@ -48,8 +60,21 @@ export default function SettingsPage() {
           setFullName(u.fullName || "");
           setEmail(u.email || "");
           setAvatarUrl(u.avatarUrl);
+          if (u.bio !== undefined && u.bio !== null && u.bio !== "") {
+            setBio(u.bio);
+          }
+          if (u.emailNotifs !== undefined) setEmailNotifs(u.emailNotifs);
+          if (u.reminderNotifs !== undefined) setReminderNotifs(u.reminderNotifs);
+          if (u.pushNotifs !== undefined) setPushNotifs(u.pushNotifs);
           if (u.accountRole) setRole(u.accountRole);
         }
+      })
+      .catch(() => {});
+
+    authApi
+      .getSessions()
+      .then((list) => {
+        if (Array.isArray(list)) setSessions(list);
       })
       .catch(() => {});
   }, []);
@@ -63,10 +88,6 @@ export default function SettingsPage() {
   const [autoHideControls, setAutoHideControls] = React.useState(true);
   const [showSpeakingGlow, setShowSpeakingGlow] = React.useState(true);
 
-  const [emailNotifs, setEmailNotifs] = React.useState(true);
-  const [reminderNotifs, setReminderNotifs] = React.useState(true);
-  const [pushNotifs, setPushNotifs] = React.useState(false);
-
   React.useEffect(() => {
     if (!isMicTesting) return;
     const interval = window.setInterval(() => {
@@ -78,11 +99,87 @@ export default function SettingsPage() {
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await userApi.updateProfile({ fullName, avatarUrl });
-    } catch {}
-    setSavedSuccess(true);
-    toast(t.profileUpdatedToast);
-    window.setTimeout(() => setSavedSuccess(false), 2500);
+      await userApi.updateProfile({
+        fullName,
+        bio,
+        ...(avatarUrl && !avatarUrl.startsWith("data:") ? { avatarUrl } : {}),
+        emailNotifs,
+        reminderNotifs,
+        pushNotifs,
+      });
+      setSavedSuccess(true);
+      toast.success(t.profileUpdatedToast);
+      window.setTimeout(() => setSavedSuccess(false), 2500);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Không thể lưu hồ sơ.");
+    }
+  };
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 512 * 1024) {
+      toast.error(isVietnamese ? "Ảnh đại diện tối đa 512KB." : "Avatar image must be <= 512KB.");
+      e.target.value = "";
+      return;
+    }
+    setUploadingAvatar(true);
+    try {
+      const updated = await userApi.uploadAvatar(file);
+      if (updated?.avatarUrl) {
+        setAvatarUrl(updated.avatarUrl);
+      }
+      toast.success(isVietnamese ? "Đã cập nhật ảnh đại diện" : "Avatar updated");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Tải ảnh thất bại.");
+    } finally {
+      setUploadingAvatar(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleToggleNotificationPref = async (
+    key: "emailNotifs" | "reminderNotifs" | "pushNotifs",
+    value: boolean
+  ) => {
+    if (key === "emailNotifs") setEmailNotifs(value);
+    if (key === "reminderNotifs") setReminderNotifs(value);
+    if (key === "pushNotifs") setPushNotifs(value);
+    try {
+      await userApi.updateProfile({ [key]: value });
+      toast.success(isVietnamese ? "Đã lưu tùy chọn thông báo" : "Notification preferences saved");
+    } catch {
+      toast.error(isVietnamese ? "Không thể lưu tùy chọn" : "Failed to save preference");
+    }
+  };
+
+  const handleRevokeSession = async (sessionId: string) => {
+    try {
+      await authApi.revokeSession(sessionId);
+      setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+      toast.success(isVietnamese ? "Đã thu hồi phiên đăng nhập" : "Session revoked");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Không thể thu hồi phiên.");
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      toast.error(isVietnamese ? "Mật khẩu mới tối thiểu 6 ký tự." : "New password must be at least 6 characters.");
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      await authApi.changePassword(currentPassword, newPassword);
+      setCurrentPassword("");
+      setNewPassword("");
+      toast.success(isVietnamese ? "Đã đổi mật khẩu thành công" : "Password updated successfully");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Đổi mật khẩu thất bại.");
+    } finally {
+      setChangingPassword(false);
+    }
   };
 
   const tabItems = [
@@ -144,8 +241,26 @@ export default function SettingsPage() {
                   </AvatarFallback>
                 </Avatar>
                 <div className="space-y-2">
-                  <Button type="button" variant="outline" size="sm" className="text-xs">
-                    {t.uploadPhoto}
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    onChange={handleAvatarUpload}
+                    className="hidden"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={uploadingAvatar}
+                    onClick={() => avatarInputRef.current?.click()}
+                    className="text-xs"
+                  >
+                    {uploadingAvatar
+                      ? isVietnamese
+                        ? "Đang tải lên..."
+                        : "Uploading..."
+                      : t.uploadPhoto}
                   </Button>
                   <p className="text-[11px] text-ink-soft">{t.photoFormatHint}</p>
                 </div>
@@ -411,7 +526,10 @@ export default function SettingsPage() {
                     <h4 className="text-xs font-medium text-ink">{t.emailNotifsLabel}</h4>
                     <p className="text-[11px] text-ink-soft">{t.emailNotifsDesc}</p>
                   </div>
-                  <Switch checked={emailNotifs} onCheckedChange={setEmailNotifs} />
+                  <Switch
+                    checked={emailNotifs}
+                    onCheckedChange={(v) => handleToggleNotificationPref("emailNotifs", v)}
+                  />
                 </div>
 
                 <div className="bg-paper-deep/55 border border-line flex items-center justify-between p-4 rounded-sm">
@@ -419,7 +537,10 @@ export default function SettingsPage() {
                     <h4 className="text-xs font-medium text-ink">{t.remindersLabel}</h4>
                     <p className="text-[11px] text-ink-soft">{t.remindersDesc}</p>
                   </div>
-                  <Switch checked={reminderNotifs} onCheckedChange={setReminderNotifs} />
+                  <Switch
+                    checked={reminderNotifs}
+                    onCheckedChange={(v) => handleToggleNotificationPref("reminderNotifs", v)}
+                  />
                 </div>
 
                 <div className="bg-paper-deep/55 border border-line flex items-center justify-between p-4 rounded-sm">
@@ -427,7 +548,10 @@ export default function SettingsPage() {
                     <h4 className="text-xs font-medium text-ink">{t.pushNotifsLabel}</h4>
                     <p className="text-[11px] text-ink-soft">{t.pushNotifsDesc}</p>
                   </div>
-                  <Switch checked={pushNotifs} onCheckedChange={setPushNotifs} />
+                  <Switch
+                    checked={pushNotifs}
+                    onCheckedChange={(v) => handleToggleNotificationPref("pushNotifs", v)}
+                  />
                 </div>
               </div>
             </div>
@@ -442,46 +566,101 @@ export default function SettingsPage() {
 
               <div className="space-y-3">
                 <h4 className="font-mono text-[11px] uppercase tracking-wider text-ink-soft">{t.activeSessions}</h4>
-                <div className="p-4 rounded-sm border border-ink bg-paper flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Laptop className="w-5 h-5 text-accent" strokeWidth={1.5} />
-                    <div>
-                      <p className="text-xs font-medium text-ink">{t.thisDevice}</p>
-                      <p className="font-mono text-[10px] text-moss">
-                        {isVietnamese ? "Phiên hiện tại đang hoạt động" : "Current active browser session"}
-                      </p>
+                {sessions.length === 0 ? (
+                  <div className="p-4 rounded-sm border border-ink bg-paper flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <Laptop className="w-5 h-5 text-accent" strokeWidth={1.5} />
+                      <div>
+                        <p className="text-xs font-medium text-ink">{t.thisDevice}</p>
+                        <p className="font-mono text-[10px] text-moss">
+                          {isVietnamese ? "Phiên hiện tại đang hoạt động" : "Current active browser session"}
+                        </p>
+                      </div>
                     </div>
+                    <span className="w-2 h-2 rounded-full bg-moss" />
                   </div>
-                  <span className="w-2 h-2 rounded-full bg-moss" />
-                </div>
-
-                <div className="p-4 rounded-sm border border-line bg-paper-deep/40 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Smartphone className="w-5 h-5 text-ink-soft" strokeWidth={1.5} />
-                    <div>
-                      <p className="text-xs font-medium text-ink">
-                        {isVietnamese ? "Trình duyệt di động khác" : "Other mobile browser"}
-                      </p>
-                      <p className="font-mono text-[10px] text-ink-soft">
-                        {isVietnamese ? "Đăng nhập gần đây" : "Recent session"}
-                      </p>
+                ) : (
+                  sessions.map((s) => (
+                    <div
+                      key={s.id}
+                      className={`p-4 rounded-sm flex items-center justify-between ${
+                        s.current
+                          ? "border border-ink bg-paper"
+                          : "border border-line bg-paper-deep/40"
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        {s.current ? (
+                          <Laptop className="w-5 h-5 text-accent" strokeWidth={1.5} />
+                        ) : (
+                          <Smartphone className="w-5 h-5 text-ink-soft" strokeWidth={1.5} />
+                        )}
+                        <div>
+                          <p className="text-xs font-medium text-ink">
+                            {s.current
+                              ? t.thisDevice
+                              : isVietnamese
+                              ? `Phiên đăng nhập #${s.id.slice(-6).toUpperCase()}`
+                              : `Session #${s.id.slice(-6).toUpperCase()}`}
+                          </p>
+                          <p className={`font-mono text-[10px] ${s.current ? "text-moss" : "text-ink-soft"}`}>
+                            {s.current
+                              ? isVietnamese
+                                ? "Phiên hiện tại đang hoạt động"
+                                : "Current active session"
+                              : s.createdAt
+                              ? `${isVietnamese ? "Tạo lúc" : "Created"} ${new Date(s.createdAt).toLocaleString()}`
+                              : isVietnamese
+                              ? "Đăng nhập gần đây"
+                              : "Recent session"}
+                          </p>
+                        </div>
+                      </div>
+                      {s.current ? (
+                        <span className="w-2 h-2 rounded-full bg-moss" />
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleRevokeSession(s.id)}
+                          className="h-7 text-xs text-danger border-danger/40"
+                        >
+                          {t.revokeSession}
+                        </Button>
+                      )}
                     </div>
-                  </div>
-                  <Button variant="outline" size="sm" className="h-7 text-xs text-danger border-danger/40">
-                    {t.revokeSession}
-                  </Button>
-                </div>
+                  ))
+                )}
               </div>
 
               <div className="pt-4 border-t border-line space-y-3">
                 <h4 className="font-mono text-[11px] uppercase tracking-wider text-ink-soft">{t.changePassword}</h4>
-                <div className="space-y-2.5">
-                  <Input type="password" placeholder={t.currentPassword} className="text-xs h-10" />
-                  <Input type="password" placeholder={t.newPassword} className="text-xs h-10" />
-                  <Button variant="accent" size="sm" className="text-xs mt-1">
-                    {t.updatePasswordBtn}
+                <form onSubmit={handleChangePassword} className="space-y-2.5">
+                  <Input
+                    type="password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder={t.currentPassword}
+                    className="text-xs h-10"
+                  />
+                  <Input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder={t.newPassword}
+                    className="text-xs h-10"
+                  />
+                  <Button type="submit" variant="accent" size="sm" disabled={changingPassword} className="text-xs mt-1">
+                    {changingPassword
+                      ? isVietnamese
+                        ? "Đang cập nhật..."
+                        : "Updating..."
+                      : t.updatePasswordBtn}
                   </Button>
-                </div>
+                </form>
               </div>
             </div>
           )}

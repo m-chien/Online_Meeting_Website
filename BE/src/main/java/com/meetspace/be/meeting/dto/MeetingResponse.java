@@ -35,6 +35,7 @@ public class MeetingResponse {
     private boolean allowChat;
     private boolean allowScreenShare;
     private boolean allowRecording;
+    private boolean locked;
     private UserResponse host;
     private int participantCount;
     private Instant createdAt;
@@ -62,6 +63,7 @@ public class MeetingResponse {
                 .allowChat(meeting.isAllowChat())
                 .allowScreenShare(meeting.isAllowScreenShare())
                 .allowRecording(meeting.isAllowRecording())
+                .locked(meeting.isLocked())
                 .host(UserResponse.fromEntity(meeting.getHost()))
                 .participantCount(0)
                 .createdAt(meeting.getCreatedAt())

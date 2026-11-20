@@ -125,6 +125,17 @@ public class MeetingController {
         return ResponseEntity.ok(ApiResponse.ok("Meeting cancelled successfully", meeting));
     }
 
+    @PostMapping("/{meetingId}/lock")
+    @Operation(summary = "Lock or unlock a meeting room (Host only)")
+    public ResponseEntity<ApiResponse<MeetingResponse>> updateRoomLock(
+            @PathVariable final String meetingId,
+            @RequestParam final boolean locked
+    ) {
+        final String userId = SecurityUtils.getCurrentUserId();
+        final MeetingResponse meeting = meetingService.updateRoomLock(meetingId, userId, locked);
+        return ResponseEntity.ok(ApiResponse.ok(locked ? "Meeting room locked" : "Meeting room unlocked", meeting));
+    }
+
     @PostMapping("/{meetingId}/invite")
     @Operation(summary = "Send invitation email for meeting")
     public ResponseEntity<ApiResponse<Void>> inviteParticipant(

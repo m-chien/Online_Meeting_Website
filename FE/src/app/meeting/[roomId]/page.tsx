@@ -25,13 +25,15 @@ function MeetingRoomInner() {
   const customTitle = searchParams.get("title");
   const initMic = searchParams.get("mic") === "false";
   const initCam = searchParams.get("cam") === "false";
-  const displayName = searchParams.get("name") || (isVietnamese ? "Bạn (Tôi)" : "You");
+  const displayName = searchParams.get("name") || (isVietnamese ? "Thành viên" : "Participant");
 
   const [meetingTitle, setMeetingTitle] = React.useState(
     customTitle || roomId
   );
   const [meetingMongoId, setMeetingMongoId] = React.useState<string | null>(null);
   const [participantId, setParticipantId] = React.useState<string | null>(null);
+  const [joinSettled, setJoinSettled] = React.useState(false);
+  const joinedKeyRef = React.useRef<string | null>(null);
 
   // Media Stream States (Real WebRTC Webcam, Mic & Screen Share)
   const [localStream, setLocalStream] = React.useState<MediaStream | null>(null);
@@ -81,8 +83,26 @@ function MeetingRoomInner() {
   // Waiting room & boundary states
   const [isInWaitingRoom, setIsInWaitingRoom] = React.useState(false);
   const [waitingParticipants, setWaitingParticipants] = React.useState<Participant[]>([]);
-  const [roomIssue, setRoomIssue] = React.useState<"none" | "not_found" | "ended" | "full" | "rejected">("none");
+  const [roomIssue, setRoomIssue] = React.useState<"none" | "not_found" | "ended" | "full" | "rejected" | "locked" | "kicked">("none");
   const [networkStatus, setNetworkStatus] = React.useState<"ok" | "reconnecting" | "reconnected">("ok");
+  const [isRoomLocked, setIsRoomLocked] = React.useState(false);
+  const [isHost, setIsHost] = React.useState(false);
+  const [transportProvider, setTransportProvider] = React.useState<string>("WEBRTC_MESH");
+
+  const localStreamRef = React.useRef<MediaStream | null>(null);
+  const mediaStateRef = React.useRef({
+    isMuted: initMic,
+    isCameraOff: initCam,
+    isHandRaised: false,
+  });
+
+  React.useEffect(() => {
+    localStreamRef.current = localStream;
+  }, [localStream]);
+
+  React.useEffect(() => {
+    mediaStateRef.current = { isMuted, isCameraOff, isHandRaised };
+  }, [isMuted, isCameraOff, isHandRaised]);
 
   // Participants (only real self initially; remote peers load from MongoDB)
   const [participants, setParticipants] = React.useState<Participant[]>([
@@ -109,6 +129,7 @@ function MeetingRoomInner() {
         if (!active || !m) return;
         if (m.title) setMeetingTitle(m.title);
         if (m.id) setMeetingMongoId(m.id);
+        setIsRoomLocked(Boolean(m.locked));
         if (m.status === "ENDED" || m.status === "CANCELLED") {
           setRoomIssue("ended");
         }
@@ -120,6 +141,7 @@ function MeetingRoomInner() {
             if (!active || !m) return;
             if (m.title) setMeetingTitle(m.title);
             if (m.id) setMeetingMongoId(m.id);
+            setIsRoomLocked(Boolean(m.locked));
             if (m.status === "ENDED" || m.status === "CANCELLED") {
               setRoomIssue("ended");
             }
@@ -154,30 +176,44 @@ function MeetingRoomInner() {
     };
   }, []);
 
-  // 2. Join meeting API to get Participant ID & LiveKit credentials
+  // 2. Join meeting API to get Participant ID & LiveKit credentials (deduped for StrictMode)
   React.useEffect(() => {
-    if (roomId && roomIssue === "none") {
-      meetingApi
-        .joinMeeting(roomId, { displayName })
-        .then((res) => {
-          if (res?.participant?.id) {
-            setParticipantId(res.participant.id);
-            if (res.participant.status === "WAITING") {
-              setIsInWaitingRoom(true);
-            }
+    if (!roomId || roomIssue !== "none") return;
+    const joinKey = `${roomId}:${displayName}`;
+    if (joinedKeyRef.current === joinKey) return;
+    joinedKeyRef.current = joinKey;
+
+    meetingApi
+      .joinMeeting(roomId, { displayName })
+      .then((res) => {
+        if (res?.participant?.id) {
+          setParticipantId(res.participant.id);
+          setIsHost(
+            res.participant.role === "HOST" || res.participant.role === "CO_HOST"
+          );
+          if (res.connection?.provider) {
+            setTransportProvider(res.connection.provider);
           }
-        })
-        .catch((err: unknown) => {
-          const msg = (err instanceof Error ? err.message : String(err || "")).toLowerCase();
-          if (msg.includes("full") || msg.includes("đầy") || msg.includes("capacity")) {
-            setRoomIssue("full");
-          } else if (msg.includes("ended") || msg.includes("kết thúc") || msg.includes("closed")) {
-            setRoomIssue("ended");
-          } else if (msg.includes("rejected") || msg.includes("từ chối")) {
-            setRoomIssue("rejected");
+          if (res.participant.status === "WAITING") {
+            setIsInWaitingRoom(true);
           }
-        });
-    }
+        }
+      })
+      .catch((err: unknown) => {
+        const msg = (err instanceof Error ? err.message : String(err || "")).toLowerCase();
+        if (msg.includes("locked") || msg.includes("khóa")) {
+          setRoomIssue("locked");
+        } else if (msg.includes("full") || msg.includes("đầy") || msg.includes("capacity")) {
+          setRoomIssue("full");
+        } else if (msg.includes("ended") || msg.includes("kết thúc") || msg.includes("closed")) {
+          setRoomIssue("ended");
+        } else if (msg.includes("rejected") || msg.includes("từ chối")) {
+          setRoomIssue("rejected");
+        }
+      })
+      .finally(() => {
+        setJoinSettled(true);
+      });
   }, [roomId, displayName, roomIssue]);
 
   // 3. Request Real Webcam & Microphone on mount
@@ -307,16 +343,16 @@ function MeetingRoomInner() {
     };
   }, [localStream, screenStream]);
 
-  // Notify backend with keepalive when tab/browser closes unexpectedly
+  // Notify backend with keepalive when desktop tab/window actually closes (avoid mobile pagehide false-leaves)
   React.useEffect(() => {
     if (!participantId) return;
     const targetRoomKey = meetingMongoId || roomId;
 
-    const handlePageHide = () => {
+    const handleBeforeUnload = () => {
       try {
         const token =
           typeof window !== "undefined"
-            ? window.localStorage.getItem("meetspace_token")
+            ? window.localStorage.getItem("meetspace_access_token")
             : null;
         fetch(
           `${getApiBaseUrl()}/meetings/${encodeURIComponent(targetRoomKey)}/participants/leave?participantId=${encodeURIComponent(participantId)}`,
@@ -331,9 +367,9 @@ function MeetingRoomInner() {
       }
     };
 
-    window.addEventListener("pagehide", handlePageHide);
+    window.addEventListener("beforeunload", handleBeforeUnload);
     return () => {
-      window.removeEventListener("pagehide", handlePageHide);
+      window.removeEventListener("beforeunload", handleBeforeUnload);
     };
   }, [meetingMongoId, roomId, participantId]);
 
@@ -341,6 +377,7 @@ function MeetingRoomInner() {
   const stompServiceRef = React.useRef<MeetingStompService | null>(null);
 
   React.useEffect(() => {
+    if (!joinSettled || roomIssue !== "none") return;
     const targetRoomKey = meetingMongoId || roomId;
 
     const handleNewStompMessage = (msg: StompChatMessageResponse) => {
@@ -367,7 +404,105 @@ function MeetingRoomInner() {
       });
     };
 
+    const myId = participantId || clientPeerIdRef.current;
+
     const handleWebRTCSignal = (signal: WebRTCSignal) => {
+      if (signal.senderId === myId) return;
+      if (signal.targetId && signal.targetId !== myId) return;
+
+      if (signal.type === "media-state") {
+        setParticipants((prev) =>
+          prev.map((p) => {
+            if (p.id === signal.senderId || (signal.senderName && p.name === signal.senderName)) {
+              return {
+                ...p,
+                isMuted: signal.isMuted ?? p.isMuted,
+                isCameraOff: signal.isCameraOff ?? p.isCameraOff,
+                isHandRaised: signal.isHandRaised ?? p.isHandRaised,
+              };
+            }
+            return p;
+          })
+        );
+        return;
+      }
+
+      if (signal.type === "raise-hand") {
+        const raised = Boolean(signal.isHandRaised);
+        setParticipants((prev) =>
+          prev.map((p) => {
+            if (p.id === signal.senderId || (signal.senderName && p.name === signal.senderName)) {
+              return { ...p, isHandRaised: raised };
+            }
+            return p;
+          })
+        );
+        if (raised && signal.senderName) {
+          setToastMessage(
+            isVietnamese ? `${signal.senderName} đang giơ tay` : `${signal.senderName} raised a hand`
+          );
+        }
+        return;
+      }
+
+      if (signal.type === "mute-all") {
+        setIsMuted(true);
+        if (localStreamRef.current) {
+          localStreamRef.current.getAudioTracks().forEach((track) => {
+            track.enabled = false;
+          });
+        }
+        setParticipants((prev) =>
+          prev.map((p) => ({
+            ...p,
+            isMuted: true,
+          }))
+        );
+        setToastMessage(
+          isVietnamese ? "Chủ phòng đã tắt micro của tất cả thành viên" : "Host muted all participants"
+        );
+        return;
+      }
+
+      if (signal.type === "kick") {
+        if (!signal.targetId || signal.targetId === myId) {
+          if (localStreamRef.current) {
+            localStreamRef.current.getTracks().forEach((t) => t.stop());
+          }
+          webrtcServiceRef.current?.destroy();
+          stompServiceRef.current?.disconnect();
+          setRoomIssue("kicked");
+        }
+        return;
+      }
+
+      if (signal.type === "room-lock") {
+        const locked = Boolean(signal.locked);
+        setIsRoomLocked(locked);
+        setToastMessage(
+          locked
+            ? isVietnamese
+              ? "Chủ phòng đã khóa phòng họp"
+              : "Host locked the meeting room"
+            : isVietnamese
+            ? "Chủ phòng đã mở khóa phòng họp"
+            : "Host unlocked the meeting room"
+        );
+        return;
+      }
+
+      if (signal.type === "user-joined") {
+        stompServiceRef.current?.sendSignal({
+          type: "media-state",
+          senderId: myId,
+          senderName: displayName,
+          targetId: signal.senderId,
+          isMuted: mediaStateRef.current.isMuted,
+          isCameraOff: mediaStateRef.current.isCameraOff,
+          isHandRaised: mediaStateRef.current.isHandRaised,
+        });
+      }
+
       webrtcServiceRef.current?.handleIncomingSignal(signal);
     };
 
@@ -392,12 +527,11 @@ function MeetingRoomInner() {
     stompServiceRef.current = stompService;
 
     // Initialize WebRTC P2P Mesh Engine BEFORE connecting STOMP/HTTP signaling
-    const myId = participantId || clientPeerIdRef.current;
     const webrtc = new WebRTCMeetingService(
       targetRoomKey,
       myId,
       displayName,
-      localStream,
+      localStreamRef.current,
       (sig) => stompService.sendSignal(sig),
       (peerId, stream, peerName) => {
         setRemoteStreams((prev) => {
@@ -439,7 +573,6 @@ function MeetingRoomInner() {
     // Connect to WebSocket (with automatic HTTP signaling fallback for ngrok/single-port)
     const token = typeof window !== "undefined" ? localStorage.getItem("meetspace_access_token") : null;
     stompService.connect(token || undefined);
-    webrtc.join();
 
     // Initial fetch of chat message history from MongoDB
     const syncChatHistory = () => {
@@ -474,11 +607,25 @@ function MeetingRoomInner() {
         .getParticipants(targetRoomKey)
         .then((dbParticipants: ApiParticipant[]) => {
           if (dbParticipants && dbParticipants.length > 0) {
-            // Check if current user was admitted from waiting room
+            // Check if current user was admitted, removed, or needs rejoin after mobile backgrounding
             if (participantId) {
               const mySelfDb = dbParticipants.find((p) => p.id === participantId);
-              if (mySelfDb && mySelfDb.status === "JOINED") {
-                setIsInWaitingRoom(false);
+              if (mySelfDb) {
+                if (mySelfDb.status === "JOINED") {
+                  setIsInWaitingRoom(false);
+                } else if (mySelfDb.status === "REMOVED") {
+                  setRoomIssue("kicked");
+                } else if (mySelfDb.status === "LEFT") {
+                  meetingApi
+                    .joinMeeting(roomId, { displayName })
+                    .then((res) => {
+                      if (res?.participant?.id) {
+                        setParticipantId(res.participant.id);
+                      }
+                    })
+                    .catch(() => {});
+                }
+                setIsHost(mySelfDb.role === "HOST" || mySelfDb.role === "CO_HOST");
               }
             }
 
@@ -500,14 +647,24 @@ function MeetingRoomInner() {
                 ? dbParticipants.find((p) => p.id === participantId)
                 : dbParticipants.find((p) => p.displayName === displayName);
 
-              const self: Participant = prev.find((p) => p.id === "user-current") || {
-                id: "user-current",
-                name: displayName,
-                email: mySelfDb?.email || "",
-                role: mySelfDb?.role === "CO_HOST" ? "Co-host" : mySelfDb?.role === "PARTICIPANT" ? "Participant" : "Host",
-                isMuted: initMic,
-                isCameraOff: initCam,
-              };
+              const resolvedSelfRole =
+                mySelfDb?.role === "CO_HOST"
+                  ? "Co-host"
+                  : mySelfDb?.role === "PARTICIPANT"
+                  ? "Participant"
+                  : "Host";
+
+              const existingSelf = prev.find((p) => p.id === "user-current");
+              const self: Participant = existingSelf
+                ? { ...existingSelf, role: mySelfDb ? resolvedSelfRole : existingSelf.role }
+                : {
+                    id: "user-current",
+                    name: displayName,
+                    email: mySelfDb?.email || "",
+                    role: resolvedSelfRole,
+                    isMuted: initMic,
+                    isCameraOff: initCam,
+                  };
 
               const remotes: Participant[] = dbParticipants
                 .filter((p) => {
@@ -550,7 +707,7 @@ function MeetingRoomInner() {
       webrtc.destroy();
       stompService.disconnect();
     };
-  }, [roomId, meetingMongoId, displayName, participantId, isVietnamese]);
+  }, [roomId, meetingMongoId, displayName, participantId, joinSettled, roomIssue, isVietnamese]);
 
   // Keep WebRTC active peer connection tracks in sync when localStream changes
   React.useEffect(() => {
@@ -575,6 +732,7 @@ function MeetingRoomInner() {
 
   // Toggle Microphone
   const handleToggleMic = () => {
+    const myId = participantId || clientPeerIdRef.current;
     setIsMuted((prevMuted) => {
       const nextMuted = !prevMuted;
 
@@ -587,12 +745,21 @@ function MeetingRoomInner() {
       setParticipants((prev) =>
         prev.map((p) => (p.id === "user-current" ? { ...p, isMuted: nextMuted } : p))
       );
+      stompServiceRef.current?.sendSignal({
+        type: "media-state",
+        senderId: myId,
+        senderName: displayName,
+        isMuted: nextMuted,
+        isCameraOff: mediaStateRef.current.isCameraOff,
+        isHandRaised: mediaStateRef.current.isHandRaised,
+      });
       return nextMuted;
     });
   };
 
   // Toggle Camera
   const handleToggleCamera = async () => {
+    const myId = participantId || clientPeerIdRef.current;
     setIsCameraOff((prevOff) => {
       const nextOff = !prevOff;
 
@@ -605,6 +772,14 @@ function MeetingRoomInner() {
       setParticipants((prev) =>
         prev.map((p) => (p.id === "user-current" ? { ...p, isCameraOff: nextOff } : p))
       );
+      stompServiceRef.current?.sendSignal({
+        type: "media-state",
+        senderId: myId,
+        senderName: displayName,
+        isMuted: mediaStateRef.current.isMuted,
+        isCameraOff: nextOff,
+        isHandRaised: mediaStateRef.current.isHandRaised,
+      });
       return nextOff;
     });
   };
@@ -650,11 +825,18 @@ function MeetingRoomInner() {
   };
 
   const handleToggleHand = () => {
+    const myId = participantId || clientPeerIdRef.current;
     setIsHandRaised((v) => {
       const next = !v;
       setParticipants((prev) =>
         prev.map((p) => (p.id === "user-current" ? { ...p, isHandRaised: next } : p))
       );
+      stompServiceRef.current?.sendSignal({
+        type: "raise-hand",
+        senderId: myId,
+        senderName: displayName,
+        isHandRaised: next,
+      });
       return next;
     });
   };
@@ -711,11 +893,67 @@ function MeetingRoomInner() {
   };
 
   const handleMuteAll = () => {
+    const myId = participantId || clientPeerIdRef.current;
     setParticipants((prev) =>
       prev.map((p) => (p.id !== "user-current" ? { ...p, isMuted: true } : p))
     );
+    stompServiceRef.current?.sendSignal({
+      type: "mute-all",
+      senderId: myId,
+      senderName: displayName,
+    });
     setToastMessage(t.allMutedToast);
     setTimeout(() => setToastMessage(null), 3500);
+  };
+
+  const handleKickParticipant = async (targetId: string, targetName: string) => {
+    const targetRoomKey = meetingMongoId || roomId;
+    const myId = participantId || clientPeerIdRef.current;
+    try {
+      await participantApi.removeParticipant(targetRoomKey, targetId);
+      stompServiceRef.current?.sendSignal({
+        type: "kick",
+        senderId: myId,
+        senderName: displayName,
+        targetId,
+      });
+      setParticipants((prev) => prev.filter((p) => p.id !== targetId));
+      setToastMessage(
+        isVietnamese ? `Đã mời ${targetName} rời phòng họp` : `Removed ${targetName} from the meeting`
+      );
+    } catch (err) {
+      console.warn("Failed to remove participant:", err);
+      setToastMessage(
+        isVietnamese ? "Không thể mời thành viên rời phòng" : "Failed to remove participant"
+      );
+    }
+  };
+
+  const handleToggleRoomLock = async () => {
+    const targetRoomKey = meetingMongoId || roomId;
+    const nextLocked = !isRoomLocked;
+    const myId = participantId || clientPeerIdRef.current;
+    try {
+      await meetingApi.setRoomLock(targetRoomKey, nextLocked);
+      setIsRoomLocked(nextLocked);
+      stompServiceRef.current?.sendSignal({
+        type: "room-lock",
+        senderId: myId,
+        senderName: displayName,
+        locked: nextLocked,
+      });
+      setToastMessage(
+        nextLocked
+          ? isVietnamese
+            ? "Đã khóa phòng họp"
+            : "Meeting room locked"
+          : isVietnamese
+          ? "Đã mở khóa phòng họp"
+          : "Meeting room unlocked"
+      );
+    } catch (err) {
+      console.warn("Failed to toggle room lock:", err);
+    }
   };
 
   const handleLeaveMeeting = () => {
@@ -890,6 +1128,18 @@ function MeetingRoomInner() {
           ? "Yêu cầu tham gia phòng của bạn đã bị từ chối hoặc phòng chờ đã đóng."
           : "Your request to join from the waiting room was declined.",
       },
+      locked: {
+        title: isVietnamese ? "Phòng họp này đang được chủ phòng khóa." : "This meeting room is locked.",
+        desc: isVietnamese
+          ? "Chủ phòng đã tạm khóa cửa phòng và không nhận thêm người mới lúc này."
+          : "The host has locked this room and it is not accepting new entrants right now.",
+      },
+      kicked: {
+        title: isVietnamese ? "Bạn đã được mời rời khỏi phòng họp." : "You were removed from the meeting.",
+        desc: isVietnamese
+          ? "Chủ phòng hoặc điều phối viên đã kết thúc phiên tham gia của bạn trong chuyến họp này."
+          : "The host or a moderator ended your session in this room.",
+      },
     };
     const info = issueMap[roomIssue];
     return (
@@ -1007,6 +1257,9 @@ function MeetingRoomInner() {
         onToggleInfo={() => handleTogglePanel("info")}
         infoOpen={activePanel === "info"}
         stompConnected={stompConnected}
+        canModerate={isHost}
+        isRoomLocked={isRoomLocked}
+        onToggleLock={handleToggleRoomLock}
       />
 
       {/* Main Conference Content & Right Collapsible Panels */}
@@ -1034,6 +1287,8 @@ function MeetingRoomInner() {
             waitingParticipants={waitingParticipants}
             onAdmit={handleAdmitParticipant}
             onReject={handleRejectParticipant}
+            canModerate={isHost}
+            onKick={handleKickParticipant}
           />
         )}
 
@@ -1050,6 +1305,8 @@ function MeetingRoomInner() {
           <MeetingInfoPanel
             meetingTitle={meetingTitle}
             roomId={roomId}
+            isRoomLocked={isRoomLocked}
+            transportProvider={transportProvider}
             onClose={() => setActivePanel(null)}
           />
         )}

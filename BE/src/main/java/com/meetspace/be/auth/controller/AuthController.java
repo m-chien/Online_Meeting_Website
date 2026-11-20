@@ -2,9 +2,14 @@ package com.meetspace.be.auth.controller;
 
 import com.meetspace.be.auth.dto.AuthResponse;
 import com.meetspace.be.auth.dto.AuthResult;
+import com.meetspace.be.auth.dto.ChangePasswordRequest;
+import com.meetspace.be.auth.dto.ForgotPasswordRequest;
 import com.meetspace.be.auth.dto.LoginRequest;
 import com.meetspace.be.auth.dto.OAuthLoginRequest;
 import com.meetspace.be.auth.dto.RegisterRequest;
+import com.meetspace.be.auth.dto.ResetPasswordRequest;
+import com.meetspace.be.auth.dto.SessionResponse;
+import com.meetspace.be.auth.service.AccountSecurityService;
 import com.meetspace.be.auth.service.AuthService;
 import com.meetspace.be.common.response.ApiResponse;
 import com.meetspace.be.common.util.SecurityUtils;
@@ -32,6 +37,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final UserService userService;
+    private final AccountSecurityService accountSecurityService;
 
     @Value("${app.cookie.secure:false}")
     private boolean cookieSecure;
@@ -104,6 +110,58 @@ public class AuthController {
         final String userId = SecurityUtils.getCurrentUserId();
         final UserResponse user = userService.getUserProfile(userId);
         return ResponseEntity.ok(ApiResponse.ok(user));
+    }
+
+    @PostMapping("/forgot-password")
+    @Operation(summary = "Request password reset code by email")
+    public ResponseEntity<ApiResponse<java.util.Map<String, String>>> forgotPassword(
+            @Valid @RequestBody final ForgotPasswordRequest request
+    ) {
+        final String devToken = accountSecurityService.requestPasswordReset(request);
+        final java.util.Map<String, String> payload = devToken != null
+                ? java.util.Map.of("devResetToken", devToken)
+                : java.util.Map.of();
+        return ResponseEntity.ok(ApiResponse.ok(
+                "Nếu email tồn tại trong hệ thống, mã đặt lại mật khẩu đã được gửi.",
+                payload
+        ));
+    }
+
+    @PostMapping("/reset-password")
+    @Operation(summary = "Reset password using verification token")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(
+            @Valid @RequestBody final ResetPasswordRequest request
+    ) {
+        accountSecurityService.resetPassword(request);
+        return ResponseEntity.ok(ApiResponse.ok("Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại."));
+    }
+
+    @PostMapping("/change-password")
+    @Operation(summary = "Change current user password")
+    public ResponseEntity<ApiResponse<Void>> changePassword(
+            @Valid @RequestBody final ChangePasswordRequest request
+    ) {
+        final String userId = SecurityUtils.getCurrentUserId();
+        accountSecurityService.changePassword(userId, request);
+        return ResponseEntity.ok(ApiResponse.ok("Đã đổi mật khẩu thành công."));
+    }
+
+    @GetMapping("/sessions")
+    @Operation(summary = "List active login sessions for current user")
+    public ResponseEntity<ApiResponse<java.util.List<SessionResponse>>> listSessions(
+            final HttpServletRequest request
+    ) {
+        final String userId = SecurityUtils.getCurrentUserId();
+        final String rawRefreshToken = extractRefreshTokenFromCookie(request);
+        return ResponseEntity.ok(ApiResponse.ok(accountSecurityService.listActiveSessions(userId, rawRefreshToken)));
+    }
+
+    @DeleteMapping("/sessions/{sessionId}")
+    @Operation(summary = "Revoke an active login session")
+    public ResponseEntity<ApiResponse<Void>> revokeSession(@PathVariable final String sessionId) {
+        final String userId = SecurityUtils.getCurrentUserId();
+        accountSecurityService.revokeSession(userId, sessionId);
+        return ResponseEntity.ok(ApiResponse.ok("Đã thu hồi phiên đăng nhập."));
     }
 
     private void setRefreshTokenCookie(final HttpServletResponse response, final String token, final int maxAgeSeconds) {

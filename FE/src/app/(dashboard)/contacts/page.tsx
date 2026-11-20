@@ -18,7 +18,8 @@ import {
 import { Contact } from "@/types";
 import { getInitials } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
-import { userApi, ApiUser } from "@/lib/api";
+import { userApi, meetingApi, ApiUser, ApiMeeting } from "@/lib/api";
+import { toast } from "sonner";
 
 export default function ContactsPage() {
   const router = useRouter();
@@ -28,6 +29,9 @@ export default function ContactsPage() {
   const [filter, setFilter] = React.useState<"all" | "online" | "in_meeting" | "offline">("all");
   const [inviteModalOpen, setInviteModalOpen] = React.useState(false);
   const [inviteEmail, setInviteEmail] = React.useState("");
+  const [meetings, setMeetings] = React.useState<ApiMeeting[]>([]);
+  const [selectedMeetingId, setSelectedMeetingId] = React.useState<string>("");
+  const [sendingInvite, setSendingInvite] = React.useState(false);
   const [invitedSuccess, setInvitedSuccess] = React.useState(false);
 
   React.useEffect(() => {
@@ -65,6 +69,20 @@ export default function ContactsPage() {
   const onlineCount = contacts.filter((c) => c.status === "online").length;
   const inMeetingCount = contacts.filter((c) => c.status === "in_meeting").length;
 
+  React.useEffect(() => {
+    if (!inviteModalOpen) return;
+    meetingApi
+      .getMeetings({ size: 20 })
+      .then((res) => {
+        const list = (res?.content || []).filter((m) => m.status !== "ENDED" && m.status !== "CANCELLED");
+        setMeetings(list);
+        if (list.length > 0 && !selectedMeetingId) {
+          setSelectedMeetingId(list[0].id);
+        }
+      })
+      .catch(() => {});
+  }, [inviteModalOpen, selectedMeetingId]);
+
   const handleStartCallWith = (contact: Contact) => {
     const cleanName = contact.name.toLowerCase().replace(/\s+/g, "-");
     const roomId = `call-${cleanName}-${contact.id}`;
@@ -72,16 +90,43 @@ export default function ContactsPage() {
     router.push(`/meeting/${roomId}?title=${encodeURIComponent(callTitle)}`);
   };
 
-  const handleSendInvite = (e: React.FormEvent) => {
+  const handleSendInvite = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inviteEmail) return;
+    if (!inviteEmail.trim() || sendingInvite) return;
 
-    setInvitedSuccess(true);
-    window.setTimeout(() => {
-      setInvitedSuccess(false);
-      setInviteModalOpen(false);
-      setInviteEmail("");
-    }, 1500);
+    setSendingInvite(true);
+    try {
+      let targetMeeting = meetings.find((m) => m.id === selectedMeetingId);
+      if (!targetMeeting) {
+        targetMeeting = await meetingApi.createInstantMeeting({
+          title: isVietnamese ? "Cuộc họp mời từ danh bạ" : "Direct invited meeting",
+        });
+      }
+      const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
+      const joinUrl = `${origin}/meeting/${targetMeeting.meetingCode}`;
+      await meetingApi.inviteByEmail(targetMeeting.id, inviteEmail.trim(), joinUrl);
+      setInvitedSuccess(true);
+      toast.success(
+        isVietnamese
+          ? `Đã gửi thư mời tới ${inviteEmail.trim()}`
+          : `Invitation sent to ${inviteEmail.trim()}`
+      );
+      window.setTimeout(() => {
+        setInvitedSuccess(false);
+        setInviteModalOpen(false);
+        setInviteEmail("");
+      }, 1500);
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : isVietnamese
+          ? "Không thể gửi lời mời lúc này."
+          : "Could not send invitation."
+      );
+    } finally {
+      setSendingInvite(false);
+    }
   };
 
   return (
@@ -255,6 +300,25 @@ export default function ContactsPage() {
                 />
               </div>
 
+              {meetings.length > 0 && (
+                <div>
+                  <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
+                    {isVietnamese ? "Chọn phòng họp để mời" : "Select Meeting Room"}
+                  </label>
+                  <select
+                    value={selectedMeetingId}
+                    onChange={(e) => setSelectedMeetingId(e.target.value)}
+                    className="w-full h-10 rounded-sm border border-line bg-paper px-3 text-xs text-ink focus:outline-none focus:border-ink"
+                  >
+                    {meetings.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.title} ({m.meetingCode})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               {invitedSuccess && (
                 <div className="p-3 rounded-sm bg-moss/10 border border-moss/40 text-moss text-xs font-medium flex items-center gap-2">
                   <Check className="w-4 h-4" strokeWidth={1.5} />
@@ -267,8 +331,12 @@ export default function ContactsPage() {
               <Button type="button" variant="outline" onClick={() => setInviteModalOpen(false)}>
                 {t.cancel}
               </Button>
-              <Button type="submit" variant="accent">
-                {t.sendInviteBtn}
+              <Button type="submit" variant="accent" disabled={sendingInvite}>
+                {sendingInvite
+                  ? isVietnamese
+                    ? "Đang gửi..."
+                    : "Sending..."
+                  : t.sendInviteBtn}
               </Button>
             </DialogFooter>
           </form>

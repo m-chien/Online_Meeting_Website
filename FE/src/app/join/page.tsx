@@ -17,7 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useLanguage } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { cn, normalizeRoomCode } from "@/lib/utils";
 
 const MIC_BAR_HEIGHTS = [
   25, 45, 70, 50, 85, 60, 40, 90, 75, 55, 95, 65, 45, 80,
@@ -39,19 +39,14 @@ function JoinPageInner() {
 
   const handleJoin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!meetingId.trim()) {
+    const code = normalizeRoomCode(meetingId);
+    if (!code) {
       setError(
         isVietnamese
           ? "Chưa có mã phòng. Bạn nhập mã hoặc dán đường dẫn giúp mình nhé."
           : "Please provide a valid Meeting ID or link."
       );
       return;
-    }
-
-    let code = meetingId.trim();
-    if (code.includes("/")) {
-      const parts = code.split("/");
-      code = parts[parts.length - 1];
     }
 
     const finalName =
@@ -324,6 +319,9 @@ function JoinPageInner() {
                     setMeetingId(e.target.value);
                     setError("");
                   }}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   placeholder={isVietnamese ? "msp-sprint-sync" : "msp-sprint-sync"}
                   required
                   className="w-full bg-transparent border-0 border-b border-line pb-1.5 font-mono text-sm uppercase tracking-wider text-ink placeholder:text-ink-soft/45 focus-visible:outline-none focus-visible:border-accent transition-colors"

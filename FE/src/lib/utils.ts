@@ -18,3 +18,15 @@ export function getInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+export function normalizeRoomCode(input: string): string {
+  let code = input.trim();
+  if (!code) return "";
+  if (code.includes("/")) {
+    const parts = code.replace(/\/+$/, "").split("/");
+    code = parts[parts.length - 1] || code;
+  }
+  code = code.split(/[?#]/)[0].trim();
+  code = code.replace(/^chuy[eếêềệểễ]n\s+/i, "").trim();
+  return code.toLowerCase();
+}
+

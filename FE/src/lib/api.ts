@@ -37,8 +37,19 @@ export interface ApiUser {
   fullName: string;
   email: string;
   avatarUrl?: string;
+  bio?: string;
+  emailNotifs?: boolean;
+  reminderNotifs?: boolean;
+  pushNotifs?: boolean;
   accountRole: string;
   createdAt?: string;
+}
+
+export interface ApiSession {
+  id: string;
+  createdAt?: string;
+  expiresAt?: string;
+  current: boolean;
 }
 
 export interface ApiMeeting {
@@ -59,6 +70,7 @@ export interface ApiMeeting {
   allowChat?: boolean;
   allowScreenShare?: boolean;
   allowRecording?: boolean;
+  locked?: boolean;
   host: ApiUser;
   participantCount?: number;
   createdAt?: string;
@@ -127,9 +139,50 @@ export function clearStoredToken() {
   localStorage.removeItem("meetspace_access_token");
 }
 
+function isTokenExpired(token: string): boolean {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return false;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+    if (typeof payload.exp !== "number") return false;
+    return payload.exp * 1000 <= Date.now() + 10_000;
+  } catch {
+    return false;
+  }
+}
+
+let refreshPromise: Promise<string> | null = null;
+
+async function refreshAccessToken(): Promise<string> {
+  if (refreshPromise) return refreshPromise;
+  refreshPromise = (async () => {
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const fresh = data?.data?.accessToken;
+        if (fresh) {
+          setStoredToken(fresh);
+          return fresh;
+        }
+      }
+    } catch {
+      // Ignore refresh failure
+    } finally {
+      refreshPromise = null;
+    }
+    return "";
+  })();
+  return refreshPromise;
+}
+
 export async function ensureDemoToken(): Promise<string> {
   const existing = getStoredToken();
-  if (existing) return existing;
+  if (existing && !isTokenExpired(existing)) return existing;
   try {
     const res = await fetch(`${getApiBaseUrl()}/auth/login`, {
       method: "POST",
@@ -166,13 +219,14 @@ function isPublicGuestEndpoint(endpoint: string, method = "GET"): boolean {
   return false;
 }
 
-async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+async function request<T>(endpoint: string, options: RequestInit = {}, hasRetried = false): Promise<T> {
   let token = getStoredToken();
 
-  // Only auto-login demo account on protected endpoints (e.g. creating a meeting / user profile),
-  // NOT on guest-capable endpoints so remote/phone guests keep their own guest identity.
-  if (!token && !isPublicGuestEndpoint(endpoint, options.method)) {
-    token = await ensureDemoToken();
+  if (token && isTokenExpired(token)) {
+    clearStoredToken();
+    token = (await refreshAccessToken()) || (!isPublicGuestEndpoint(endpoint, options.method) ? await ensureDemoToken() : null);
+  } else if (!token && !isPublicGuestEndpoint(endpoint, options.method)) {
+    token = (await refreshAccessToken()) || (await ensureDemoToken());
   }
 
   const headers: Record<string, string> = {
@@ -189,6 +243,14 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     headers,
     credentials: "include", // Include HttpOnly refresh cookies
   });
+
+  if (res.status === 401 && !hasRetried && !endpoint.startsWith("/auth")) {
+    clearStoredToken();
+    const recoveredToken = (await refreshAccessToken()) || (await ensureDemoToken());
+    if (recoveredToken) {
+      return request<T>(endpoint, options, true);
+    }
+  }
 
   if (!res.ok) {
     let errorMsg = `HTTP Error: ${res.status}`;
@@ -245,6 +307,35 @@ export const authApi = {
       clearStoredToken();
     }
   },
+
+  forgotPassword: async (email: string): Promise<{ devResetToken?: string }> => {
+    return request<{ devResetToken?: string }>("/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  resetPassword: async (token: string, newPassword: string): Promise<void> => {
+    return request<void>("/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ token, newPassword }),
+    });
+  },
+
+  changePassword: async (currentPassword: string, newPassword: string): Promise<void> => {
+    return request<void>("/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+  },
+
+  getSessions: async (): Promise<ApiSession[]> => {
+    return request<ApiSession[]>("/auth/sessions");
+  },
+
+  revokeSession: async (sessionId: string): Promise<void> => {
+    return request<void>(`/auth/sessions/${sessionId}`, { method: "DELETE" });
+  },
 };
 
 // 2. Meeting API
@@ -292,6 +383,20 @@ export const meetingApi = {
 
   cancelMeeting: async (meetingId: string): Promise<ApiMeeting> => {
     return request<ApiMeeting>(`/meetings/${meetingId}/cancel`, { method: "POST" });
+  },
+
+  setRoomLock: async (meetingId: string, locked: boolean): Promise<ApiMeeting> => {
+    return request<ApiMeeting>(`/meetings/${meetingId}/lock?locked=${locked}`, {
+      method: "POST",
+    });
+  },
+
+  inviteByEmail: async (meetingId: string, email: string, joinUrl?: string): Promise<void> => {
+    const qs = new URLSearchParams({ email });
+    if (joinUrl) qs.append("joinUrl", joinUrl);
+    return request<void>(`/meetings/${meetingId}/invite?${qs.toString()}`, {
+      method: "POST",
+    });
   },
 
   joinMeeting: async (meetingId: string, payload: { displayName: string; meetingPassword?: string }) => {
@@ -356,11 +461,43 @@ export const userApi = {
     return request<PageResponse<ApiUser>>(`/users/search${qs}`);
   },
 
-  updateProfile: async (data: { fullName?: string; avatarUrl?: string }): Promise<ApiUser> => {
+  updateProfile: async (data: {
+    fullName?: string;
+    avatarUrl?: string;
+    bio?: string;
+    emailNotifs?: boolean;
+    reminderNotifs?: boolean;
+    pushNotifs?: boolean;
+  }): Promise<ApiUser> => {
     return request<ApiUser>("/users/me", {
       method: "PUT",
       body: JSON.stringify(data),
     });
+  },
+
+  uploadAvatar: async (file: File): Promise<ApiUser> => {
+    const token = getStoredToken();
+    const formData = new FormData();
+    formData.append("file", file);
+    const headers: Record<string, string> = {};
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+
+    const res = await fetch(`${getApiBaseUrl()}/users/me/avatar`, {
+      method: "POST",
+      headers,
+      body: formData,
+      credentials: "include",
+    });
+    if (!res.ok) {
+      let msg = `Avatar upload failed (${res.status})`;
+      try {
+        const errJson = await res.json();
+        msg = errJson.message || msg;
+      } catch {}
+      throw new Error(msg);
+    }
+    const json: ApiResponse<ApiUser> = await res.json();
+    return json.data;
   },
 };
 

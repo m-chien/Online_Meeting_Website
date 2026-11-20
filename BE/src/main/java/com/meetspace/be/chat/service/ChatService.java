@@ -39,8 +39,10 @@ public class ChatService {
             final String authenticatedUserId,
             final SendMessagePayload payload
     ) {
-        final Meeting meeting = meetingRepository.findById(meetingId)
-                .or(() -> meetingRepository.findByMeetingCode(meetingId))
+        final String key = meetingId != null ? meetingId.trim() : "";
+        final Meeting meeting = meetingRepository.findById(key)
+                .or(() -> meetingRepository.findByMeetingCode(key))
+                .or(() -> meetingRepository.findByMeetingCodeIgnoreCase(key))
                 .orElseThrow(() -> new ResourceNotFoundException("Meeting", "id or code", meetingId));
 
         if (!meeting.isAllowChat()) {
@@ -116,8 +118,10 @@ public class ChatService {
 
     @Transactional(readOnly = true)
     public Page<ChatMessageResponse> getMessageHistory(final String meetingId, final Pageable pageable) {
-        final Meeting meeting = meetingRepository.findById(meetingId)
-                .or(() -> meetingRepository.findByMeetingCode(meetingId))
+        final String key = meetingId != null ? meetingId.trim() : "";
+        final Meeting meeting = meetingRepository.findById(key)
+                .or(() -> meetingRepository.findByMeetingCode(key))
+                .or(() -> meetingRepository.findByMeetingCodeIgnoreCase(key))
                 .orElseThrow(() -> new ResourceNotFoundException("Meeting", "id or code", meetingId));
 
         return messageRepository.findByMeetingAndDeletedAtIsNullOrderBySentAtAsc(meeting, pageable)

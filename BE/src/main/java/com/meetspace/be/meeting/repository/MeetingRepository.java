@@ -17,6 +17,8 @@ public interface MeetingRepository extends MongoRepository<Meeting, String> {
 
     Optional<Meeting> findByMeetingCode(String meetingCode);
 
+    Optional<Meeting> findByMeetingCodeIgnoreCase(String meetingCode);
+
     boolean existsByMeetingCode(String meetingCode);
 
     Page<Meeting> findByStatus(MeetingStatus status, Pageable pageable);

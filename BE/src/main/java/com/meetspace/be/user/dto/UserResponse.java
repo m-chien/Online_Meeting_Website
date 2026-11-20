@@ -19,6 +19,10 @@ public class UserResponse {
     private String fullName;
     private String email;
     private String avatarUrl;
+    private String bio;
+    private boolean emailNotifs;
+    private boolean reminderNotifs;
+    private boolean pushNotifs;
     private AccountRole accountRole;
     private Instant createdAt;
 
@@ -31,6 +35,10 @@ public class UserResponse {
                 .fullName(user.getFullName())
                 .email(user.getEmail())
                 .avatarUrl(user.getAvatarUrl())
+                .bio(user.getBio())
+                .emailNotifs(user.isEmailNotifs())
+                .reminderNotifs(user.isReminderNotifs())
+                .pushNotifs(user.isPushNotifs())
                 .accountRole(user.getAccountRole())
                 .createdAt(user.getCreatedAt())
                 .build();

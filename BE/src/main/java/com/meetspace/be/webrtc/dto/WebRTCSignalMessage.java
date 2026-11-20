@@ -11,7 +11,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class WebRTCSignalMessage {
     /**
-     * Signal types: "user-joined", "offer", "answer", "ice-candidate", "user-left"
+     * Signal types: "user-joined", "offer", "answer", "ice-candidate", "user-left",
+     * "media-state", "raise-hand", "mute-all", "kick", "room-lock"
      */
     private String type;
     private String senderId;
@@ -19,5 +20,9 @@ public class WebRTCSignalMessage {
     private String targetId;  // null or empty indicates broadcast to all
     private Object sdp;       // Session description (offer/answer)
     private Object candidate; // ICE candidate data
+    private Boolean isMuted;
+    private Boolean isCameraOff;
+    private Boolean isHandRaised;
+    private Boolean locked;
 }
 

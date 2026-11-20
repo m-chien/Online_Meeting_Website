@@ -11,7 +11,9 @@ import {
   Crown,
   Search,
   UserPlus,
+  UserX,
   VolumeX,
+  Hand,
   X,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -29,6 +31,8 @@ interface ParticipantsPanelProps {
   waitingParticipants?: Participant[];
   onAdmit?: (id: string) => void;
   onReject?: (id: string) => void;
+  canModerate?: boolean;
+  onKick?: (id: string, name: string) => void;
 }
 
 export function ParticipantsPanel({
@@ -39,6 +43,8 @@ export function ParticipantsPanel({
   waitingParticipants,
   onAdmit,
   onReject,
+  canModerate = false,
+  onKick,
 }: ParticipantsPanelProps) {
   const [search, setSearch] = React.useState("");
   const [listRef] = useAutoAnimate<HTMLDivElement>({ duration: 180 });
@@ -166,6 +172,14 @@ export function ParticipantsPanel({
               </div>
 
               <div className="flex items-center gap-2">
+                {p.isHandRaised && (
+                  <span
+                    title={isVietnamese ? "Đang giơ tay" : "Hand raised"}
+                    className="p-1 rounded-sm bg-accent/20 text-accent"
+                  >
+                    <Hand className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  </span>
+                )}
                 {p.isMuted ? (
                   <MicOff className="w-4 h-4 text-danger" strokeWidth={1.5} />
                 ) : (
@@ -175,6 +189,17 @@ export function ParticipantsPanel({
                   <VideoOff className="w-4 h-4 text-danger" strokeWidth={1.5} />
                 ) : (
                   <Video className="w-4 h-4 text-paper/75" strokeWidth={1.5} />
+                )}
+                {canModerate && !isSelf && onKick && (
+                  <button
+                    type="button"
+                    onClick={() => onKick(p.id, p.name)}
+                    title={isVietnamese ? "Mời rời phòng" : "Remove participant"}
+                    aria-label={isVietnamese ? `Mời ${p.name} rời phòng` : `Remove ${p.name}`}
+                    className="editorial-focus p-1 rounded-sm text-paper/50 hover:text-danger hover:bg-danger/15 transition-colors cursor-pointer"
+                  >
+                    <UserX className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  </button>
                 )}
               </div>
             </div>

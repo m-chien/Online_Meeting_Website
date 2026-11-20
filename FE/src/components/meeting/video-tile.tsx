@@ -33,17 +33,35 @@ export function VideoTile({
 }: VideoTileProps) {
   const { t, isVietnamese } = useLanguage();
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
+  const [hasLiveFrame, setHasLiveFrame] = React.useState(false);
+  const [autoplayMutedFallback, setAutoplayMutedFallback] = React.useState(false);
   const isSpeaking = participant.isSpeaking;
 
   React.useEffect(() => {
-    if (videoRef.current) {
-      if (mediaStream && !participant.isCameraOff) {
-        videoRef.current.srcObject = mediaStream;
-      } else {
-        videoRef.current.srcObject = null;
-      }
+    const el = videoRef.current;
+    if (!el) return;
+
+    if (mediaStream && !participant.isCameraOff) {
+      el.srcObject = mediaStream;
+      setHasLiveFrame(el.videoWidth > 0);
+      const tryPlay = async () => {
+        try {
+          await el.play();
+        } catch {
+          // Mobile browsers sometimes block unmuted autoplay with remote audio; retry muted cleanly
+          if (!isSelf && !el.muted) {
+            el.muted = true;
+            setAutoplayMutedFallback(true);
+            await el.play().catch(() => {});
+          }
+        }
+      };
+      void tryPlay();
+    } else {
+      el.srcObject = null;
+      setHasLiveFrame(false);
     }
-  }, [mediaStream, participant.isCameraOff]);
+  }, [mediaStream, participant.isCameraOff, isSelf]);
 
   return (
     <div
@@ -68,14 +86,52 @@ export function VideoTile({
           </span>
         </div>
       ) : mediaStream ? (
-        <div className="absolute inset-0 z-0 bg-black flex items-center justify-center overflow-hidden">
+        <div className="absolute inset-0 z-0 bg-room-soft flex items-center justify-center overflow-hidden">
+          {!hasLiveFrame && (
+            <div className="absolute inset-0 z-0 flex flex-col items-center justify-center bg-room-soft">
+              <Avatar className="w-20 h-20 sm:w-24 sm:h-24 border border-paper/25">
+                {participant.avatar ? (
+                  <AvatarImage src={participant.avatar} alt={participant.name} />
+                ) : null}
+                <AvatarFallback className="bg-room text-paper font-mono text-xl font-medium">
+                  {getInitials(participant.name)}
+                </AvatarFallback>
+              </Avatar>
+            </div>
+          )}
           <video
             ref={videoRef}
             autoPlay
             playsInline
-            muted={isSelf}
-            className={`w-full h-full object-cover ${isSelf ? "-scale-x-100" : ""}`}
+            muted={isSelf || autoplayMutedFallback}
+            onLoadedData={(e) => {
+              if (e.currentTarget.videoWidth > 0) setHasLiveFrame(true);
+            }}
+            onPlaying={(e) => {
+              if (e.currentTarget.videoWidth > 0) setHasLiveFrame(true);
+            }}
+            onResize={(e) => {
+              if (e.currentTarget.videoWidth > 0) setHasLiveFrame(true);
+            }}
+            className={`w-full h-full object-cover transition-opacity duration-200 ${
+              isSelf ? "-scale-x-100" : ""
+            } ${hasLiveFrame ? "opacity-100" : "opacity-0"}`}
           />
+          {autoplayMutedFallback && !isSelf && (
+            <button
+              type="button"
+              onClick={() => {
+                if (videoRef.current) {
+                  videoRef.current.muted = false;
+                  void videoRef.current.play().catch(() => {});
+                }
+                setAutoplayMutedFallback(false);
+              }}
+              className="relative z-20 px-2.5 py-1 rounded-sm bg-accent text-accent-ink border border-ink font-mono text-[10px] uppercase tracking-wider cursor-pointer"
+            >
+              {isVietnamese ? "Chạm để bật tiếng" : "Tap to unmute audio"}
+            </button>
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-room/80 via-transparent to-room/35 pointer-events-none" />
         </div>
       ) : (

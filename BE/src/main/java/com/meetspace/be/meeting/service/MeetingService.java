@@ -116,15 +116,19 @@ public class MeetingService {
 
     @Transactional(readOnly = true)
     public MeetingResponse getMeetingById(final String meetingId) {
-        final Meeting meeting = meetingRepository.findById(meetingId)
-                .or(() -> meetingRepository.findByMeetingCode(meetingId))
+        final String key = meetingId != null ? meetingId.trim() : "";
+        final Meeting meeting = meetingRepository.findById(key)
+                .or(() -> meetingRepository.findByMeetingCode(key))
+                .or(() -> meetingRepository.findByMeetingCodeIgnoreCase(key))
                 .orElseThrow(() -> new ResourceNotFoundException("Meeting", "id or code", meetingId));
         return MeetingResponse.fromEntity(meeting);
     }
 
     @Transactional(readOnly = true)
     public MeetingResponse getMeetingByCode(final String code) {
-        final Meeting meeting = meetingRepository.findByMeetingCode(code)
+        final String key = code != null ? code.trim() : "";
+        final Meeting meeting = meetingRepository.findByMeetingCode(key)
+                .or(() -> meetingRepository.findByMeetingCodeIgnoreCase(key))
                 .orElseThrow(() -> new ResourceNotFoundException("Meeting", "code", code));
         return MeetingResponse.fromEntity(meeting);
     }
@@ -248,6 +252,21 @@ public class MeetingService {
         }
 
         meeting.setStatus(MeetingStatus.CANCELLED);
+        final Meeting saved = meetingRepository.save(meeting);
+        return MeetingResponse.fromEntity(saved);
+    }
+
+    @Transactional
+    public MeetingResponse updateRoomLock(final String meetingId, final String userId, final boolean locked) {
+        final String key = meetingId != null ? meetingId.trim() : "";
+        final Meeting meeting = meetingRepository.findById(key)
+                .or(() -> meetingRepository.findByMeetingCode(key))
+                .or(() -> meetingRepository.findByMeetingCodeIgnoreCase(key))
+                .orElseThrow(() -> new ResourceNotFoundException("Meeting", "id", meetingId));
+
+        verifyHostPermission(meeting, userId);
+
+        meeting.setLocked(locked);
         final Meeting saved = meetingRepository.save(meeting);
         return MeetingResponse.fromEntity(saved);
     }
