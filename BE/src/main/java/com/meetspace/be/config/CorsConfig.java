@@ -25,7 +25,16 @@ public class CorsConfig implements WebMvcConfigurer {
                 .map(String::trim)
                 .toList();
 
-        configuration.setAllowedOrigins(origins);
+        // Support wildcard origin patterns for ngrok, localhost on any port, and LAN devices
+        configuration.setAllowedOriginPatterns(List.of(
+                "http://localhost:[*]",
+                "http://127.0.0.1:[*]",
+                "https://*.ngrok-free.app",
+                "https://*.ngrok-free.dev",
+                "https://*.ngrok.io",
+                "https://*.trycloudflare.com",
+                "*"
+        ));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With", "Accept", "Origin", "Access-Control-Request-Method", "Access-Control-Request-Headers"));
         configuration.setExposedHeaders(List.of("Authorization", "Set-Cookie"));
@@ -44,7 +53,15 @@ public class CorsConfig implements WebMvcConfigurer {
                 .toArray(String[]::new);
 
         registry.addMapping("/**")
-                .allowedOrigins(origins)
+                .allowedOriginPatterns(
+                        "http://localhost:[*]",
+                        "http://127.0.0.1:[*]",
+                        "https://*.ngrok-free.app",
+                        "https://*.ngrok-free.dev",
+                        "https://*.ngrok.io",
+                        "https://*.trycloudflare.com",
+                        "*"
+                )
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
                 .exposedHeaders("Authorization", "Set-Cookie")

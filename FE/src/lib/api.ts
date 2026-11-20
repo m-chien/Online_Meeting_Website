@@ -3,7 +3,18 @@
  * Connects Next.js Frontend directly to Spring Boot + MongoDB Backend (http://localhost:8080/api/v1)
  */
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api/v1";
+export function getApiBaseUrl(): string {
+  if (process.env.NEXT_PUBLIC_API_URL) {
+    return process.env.NEXT_PUBLIC_API_URL;
+  }
+  if (typeof window !== "undefined") {
+    // When running in client browser (localhost, ngrok, LAN), proxy through Next.js rewrite
+    return "/api/v1";
+  }
+  return process.env.BACKEND_INTERNAL_URL
+    ? `${process.env.BACKEND_INTERNAL_URL}/api/v1`
+    : "http://localhost:8080/api/v1";
+}
 
 export interface ApiResponse<T> {
   success: boolean;
@@ -120,7 +131,7 @@ export async function ensureDemoToken(): Promise<string> {
   const existing = getStoredToken();
   if (existing) return existing;
   try {
-    const res = await fetch(`${API_BASE_URL}/auth/login`, {
+    const res = await fetch(`${getApiBaseUrl()}/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: "alex@meetspace.io", password: "Password123!" }),
@@ -139,11 +150,28 @@ export async function ensureDemoToken(): Promise<string> {
   return "";
 }
 
+function isPublicGuestEndpoint(endpoint: string, method = "GET"): boolean {
+  const m = method.toUpperCase();
+  if (endpoint.startsWith("/auth")) return true;
+  if (m === "GET" && (endpoint.startsWith("/meetings") || endpoint.startsWith("/recordings"))) return true;
+  if (
+    m === "POST" &&
+    (endpoint.includes("/join") ||
+      endpoint.includes("/participants/leave") ||
+      endpoint.includes("/messages") ||
+      endpoint.includes("/webrtc/"))
+  ) {
+    return true;
+  }
+  return false;
+}
+
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   let token = getStoredToken();
 
-  // If no token and not an auth call, attempt seamless demo login
-  if (!token && !endpoint.startsWith("/auth")) {
+  // Only auto-login demo account on protected endpoints (e.g. creating a meeting / user profile),
+  // NOT on guest-capable endpoints so remote/phone guests keep their own guest identity.
+  if (!token && !isPublicGuestEndpoint(endpoint, options.method)) {
     token = await ensureDemoToken();
   }
 
@@ -156,7 +184,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+  const res = await fetch(`${getApiBaseUrl()}${endpoint}`, {
     ...options,
     headers,
     credentials: "include", // Include HttpOnly refresh cookies
@@ -192,6 +220,15 @@ export const authApi = {
     const data = await request<{ accessToken: string; user: ApiUser }>("/auth/register", {
       method: "POST",
       body: JSON.stringify({ fullName, email, password }),
+    });
+    setStoredToken(data.accessToken);
+    return data;
+  },
+
+  loginOAuth: async (provider: "google" | "github", payload: { email: string; fullName: string; avatarUrl?: string; providerId?: string }) => {
+    const data = await request<{ accessToken: string; user: ApiUser }>(`/auth/oauth/${provider}`, {
+      method: "POST",
+      body: JSON.stringify(payload),
     });
     setStoredToken(data.accessToken);
     return data;
@@ -324,5 +361,48 @@ export const userApi = {
       method: "PUT",
       body: JSON.stringify(data),
     });
+  },
+};
+
+// 6. Recordings API
+export interface ApiRecording {
+  id: string;
+  meetingId: string;
+  title: string;
+  hostName: string;
+  fileName: string;
+  streamUrl: string;
+  downloadUrl: string;
+  fileSize: string;
+  fileSizeBytes: number;
+  duration: string;
+  views: number;
+  createdAt: string;
+}
+
+export const recordingsApi = {
+  uploadRecording: async (formData: FormData): Promise<ApiRecording> => {
+    const token = getStoredToken();
+    const headers: Record<string, string> = {};
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+
+    const res = await fetch(`${getApiBaseUrl()}/recordings/upload`, {
+      method: "POST",
+      headers,
+      body: formData,
+    });
+    if (!res.ok) {
+      throw new Error(`Upload recording failed: ${res.status}`);
+    }
+    const json = await res.json();
+    return json.data;
+  },
+
+  listRecordings: async (page = 0, size = 20): Promise<PageResponse<ApiRecording>> => {
+    return request<PageResponse<ApiRecording>>(`/recordings?page=${page}&size=${size}`);
+  },
+
+  deleteRecording: async (id: string): Promise<void> => {
+    return request<void>(`/recordings/${id}`, { method: "DELETE" });
   },
 };

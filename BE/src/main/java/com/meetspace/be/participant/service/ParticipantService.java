@@ -80,13 +80,12 @@ public class ParticipantService {
             meetingRepository.save(meeting);
         }
 
-        // Check if an active session already exists for this user in this meeting
+        // Check if an active session already exists for this user with the same display name
         MeetingParticipant participant = null;
         if (user != null) {
             final Optional<MeetingParticipant> existing = participantRepository.findByMeetingAndUserAndStatus(meeting, user, ParticipantStatus.JOINED);
-            if (existing.isPresent()) {
+            if (existing.isPresent() && existing.get().getDisplayName().equalsIgnoreCase(displayName)) {
                 participant = existing.get();
-                participant.setDisplayName(displayName);
             }
         }
 
@@ -139,10 +138,11 @@ public class ParticipantService {
 
     @Transactional
     public void leaveMeeting(final String meetingId, final String participantId, final String optionalUserId) {
+        final Meeting meeting = findMeeting(meetingId);
         final MeetingParticipant participant = participantRepository.findById(participantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Participant", "id", participantId));
 
-        if (!participant.getMeeting().getId().equals(meetingId)) {
+        if (!participant.getMeeting().getId().equals(meeting.getId())) {
             throw new BusinessException("INVALID_PARTICIPANT", "Participant does not belong to this meeting", HttpStatus.BAD_REQUEST);
         }
 

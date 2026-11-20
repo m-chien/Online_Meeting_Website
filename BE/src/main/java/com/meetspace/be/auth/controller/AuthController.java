@@ -3,6 +3,7 @@ package com.meetspace.be.auth.controller;
 import com.meetspace.be.auth.dto.AuthResponse;
 import com.meetspace.be.auth.dto.AuthResult;
 import com.meetspace.be.auth.dto.LoginRequest;
+import com.meetspace.be.auth.dto.OAuthLoginRequest;
 import com.meetspace.be.auth.dto.RegisterRequest;
 import com.meetspace.be.auth.service.AuthService;
 import com.meetspace.be.common.response.ApiResponse;
@@ -55,6 +56,19 @@ public class AuthController {
         final AuthResult result = authService.login(request);
         setRefreshTokenCookie(response, result.getRawRefreshToken(), 7 * 24 * 60 * 60);
         return ResponseEntity.ok(ApiResponse.ok("Login successful", result.getAuthResponse()));
+    }
+
+    @PostMapping("/oauth/{provider}")
+    @Operation(summary = "Login or register using OAuth2 provider (Google or GitHub)")
+    public ResponseEntity<ApiResponse<AuthResponse>> oauthLogin(
+            @PathVariable final String provider,
+            @Valid @RequestBody final OAuthLoginRequest request,
+            final HttpServletResponse response
+    ) {
+        request.setProvider(provider);
+        final AuthResult result = authService.loginWithOAuth(request);
+        setRefreshTokenCookie(response, result.getRawRefreshToken(), 7 * 24 * 60 * 60);
+        return ResponseEntity.ok(ApiResponse.ok("OAuth login successful", result.getAuthResponse()));
     }
 
     @PostMapping("/refresh")

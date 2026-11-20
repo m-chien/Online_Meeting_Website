@@ -8,12 +8,12 @@ import { MeetingControls } from "@/components/meeting/meeting-controls";
 import { ParticipantsPanel } from "@/components/meeting/participants-panel";
 import { MeetingChatPanel } from "@/components/meeting/meeting-chat-panel";
 import { MeetingInfoPanel } from "@/components/meeting/meeting-info-panel";
-import { currentFeaturedMeeting, initialChatMessages, currentUser } from "@/data/mock-data";
 import { Participant, ChatMessage } from "@/types";
 import { MeetingStompService, StompChatMessageResponse } from "@/lib/stomp";
-import { meetingApi, chatApi, ApiChatMessage } from "@/lib/api";
+import { WebRTCMeetingService, WebRTCSignal } from "@/lib/webrtc";
+import { getApiBaseUrl, meetingApi, chatApi, participantApi, recordingsApi, ApiChatMessage, ApiParticipant } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
-import { Wifi, Video, ShieldCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 function MeetingRoomInner() {
   const params = useParams();
@@ -25,10 +25,10 @@ function MeetingRoomInner() {
   const customTitle = searchParams.get("title");
   const initMic = searchParams.get("mic") === "false";
   const initCam = searchParams.get("cam") === "false";
-  const displayName = searchParams.get("name") || (isVietnamese ? "Bạn (Tôi)" : currentUser.name);
+  const displayName = searchParams.get("name") || (isVietnamese ? "Bạn (Tôi)" : "You");
 
   const [meetingTitle, setMeetingTitle] = React.useState(
-    customTitle || currentFeaturedMeeting.title
+    customTitle || roomId
   );
   const [meetingMongoId, setMeetingMongoId] = React.useState<string | null>(null);
   const [participantId, setParticipantId] = React.useState<string | null>(null);
@@ -51,61 +51,134 @@ function MeetingRoomInner() {
   const [layoutMode, setLayoutMode] = React.useState<"gallery" | "speaker">("gallery");
   const [activePanel, setActivePanel] = React.useState<"participants" | "chat" | "info" | null>(null);
   const [pinnedId, setPinnedId] = React.useState<string | null>(null);
-  const [messages, setMessages] = React.useState<ChatMessage[]>(initialChatMessages);
-  const [durationSeconds, setDurationSeconds] = React.useState(45 * 60 + 18);
+  const [messages, setMessages] = React.useState<ChatMessage[]>([]);
+  const [durationSeconds, setDurationSeconds] = React.useState(0);
   const [toastMessage, setToastMessage] = React.useState<string | null>(
     isVietnamese ? "Đang kết nối luồng Media & WebSocket STOMP..." : "Connecting to media cluster & STOMP..."
   );
   const [stompConnected, setStompConnected] = React.useState(false);
-  const [flyingReactions, setFlyingReactions] = React.useState<{ id: number; emoji: string }[]>([]);
+  const [remoteStreams, setRemoteStreams] = React.useState<Record<string, MediaStream>>({});
+  const webrtcServiceRef = React.useRef<WebRTCMeetingService | null>(null);
+  const clientPeerIdRef = React.useRef<string>("");
 
-  // Participants
-  const [participants, setParticipants] = React.useState<Participant[]>(
-    currentFeaturedMeeting.participants.map((p) =>
-      p.id === "user-current"
-        ? { ...p, name: displayName, isMuted: initMic, isCameraOff: initCam }
-        : p
-    )
-  );
-
-  // 1. Fetch meeting title and MongoDB id from backend
   React.useEffect(() => {
-    if (roomId) {
-      meetingApi
-        .getMeetingByCode(roomId)
-        .then((m) => {
-          if (m) {
+    if (!clientPeerIdRef.current) {
+      clientPeerIdRef.current = `peer-${
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID().slice(0, 8)
+          : Math.random().toString(36).slice(2, 10)
+      }`;
+    }
+  }, []);
+
+  // Recording state
+  const [isRecording, setIsRecording] = React.useState(false);
+  const [recDuration, setRecDuration] = React.useState(0);
+  const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
+  const recordedChunksRef = React.useRef<Blob[]>([]);
+  const recTimerRef = React.useRef<NodeJS.Timeout | null>(null);
+
+  // Waiting room & boundary states
+  const [isInWaitingRoom, setIsInWaitingRoom] = React.useState(false);
+  const [waitingParticipants, setWaitingParticipants] = React.useState<Participant[]>([]);
+  const [roomIssue, setRoomIssue] = React.useState<"none" | "not_found" | "ended" | "full" | "rejected">("none");
+  const [networkStatus, setNetworkStatus] = React.useState<"ok" | "reconnecting" | "reconnected">("ok");
+
+  // Participants (only real self initially; remote peers load from MongoDB)
+  const [participants, setParticipants] = React.useState<Participant[]>([
+    {
+      id: "user-current",
+      name: displayName,
+      email: "",
+      role: "Host",
+      isMuted: initMic,
+      isCameraOff: initCam,
+      isSpeaking: false,
+      isHandRaised: false,
+    },
+  ]);
+
+  // 1. Fetch meeting title, status, and MongoDB id from backend
+  React.useEffect(() => {
+    if (!roomId) return;
+    let active = true;
+
+    meetingApi
+      .getMeetingByCode(roomId)
+      .then((m) => {
+        if (!active || !m) return;
+        if (m.title) setMeetingTitle(m.title);
+        if (m.id) setMeetingMongoId(m.id);
+        if (m.status === "ENDED" || m.status === "CANCELLED") {
+          setRoomIssue("ended");
+        }
+      })
+      .catch((err: unknown) => {
+        meetingApi
+          .getMeetingById(roomId)
+          .then((m) => {
+            if (!active || !m) return;
             if (m.title) setMeetingTitle(m.title);
             if (m.id) setMeetingMongoId(m.id);
-          }
-        })
-        .catch(() => {
-          // If code lookup fails, try direct id lookup
-          meetingApi.getMeetingById(roomId).then((m) => {
-            if (m) {
-              if (m.title) setMeetingTitle(m.title);
-              if (m.id) setMeetingMongoId(m.id);
+            if (m.status === "ENDED" || m.status === "CANCELLED") {
+              setRoomIssue("ended");
             }
-          }).catch(() => {});
-        });
-    }
+          })
+          .catch((err2: unknown) => {
+            if (!active) return;
+            const msg = `${err instanceof Error ? err.message : ""} ${err2 instanceof Error ? err2.message : ""}`.toLowerCase();
+            if (msg.includes("404") || msg.includes("not found") || msg.includes("không tìm thấy")) {
+              setRoomIssue("not_found");
+            }
+          });
+      });
+
+    return () => {
+      active = false;
+    };
   }, [roomId]);
+
+  // Browser online/offline connectivity banner
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onOffline = () => setNetworkStatus("reconnecting");
+    const onOnline = () => {
+      setNetworkStatus("reconnected");
+      window.setTimeout(() => setNetworkStatus("ok"), 3200);
+    };
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
+    };
+  }, []);
 
   // 2. Join meeting API to get Participant ID & LiveKit credentials
   React.useEffect(() => {
-    if (roomId) {
+    if (roomId && roomIssue === "none") {
       meetingApi
         .joinMeeting(roomId, { displayName })
         .then((res) => {
           if (res?.participant?.id) {
             setParticipantId(res.participant.id);
+            if (res.participant.status === "WAITING") {
+              setIsInWaitingRoom(true);
+            }
           }
         })
-        .catch((err) => {
-          console.warn("Auto-join API notice (will proceed with fallback participant):", err);
+        .catch((err: unknown) => {
+          const msg = (err instanceof Error ? err.message : String(err || "")).toLowerCase();
+          if (msg.includes("full") || msg.includes("đầy") || msg.includes("capacity")) {
+            setRoomIssue("full");
+          } else if (msg.includes("ended") || msg.includes("kết thúc") || msg.includes("closed")) {
+            setRoomIssue("ended");
+          } else if (msg.includes("rejected") || msg.includes("từ chối")) {
+            setRoomIssue("rejected");
+          }
         });
     }
-  }, [roomId, displayName]);
+  }, [roomId, displayName, roomIssue]);
 
   // 3. Request Real Webcam & Microphone on mount
   React.useEffect(() => {
@@ -113,6 +186,11 @@ function MeetingRoomInner() {
 
     async function initUserMedia() {
       if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+        const unsupportedMsg = isVietnamese
+          ? "Trình duyệt chưa hỗ trợ WebRTC camera/micro. Khuyên dùng Chrome, Edge hoặc Safari phiên bản mới."
+          : "This browser does not support camera/microphone access. Please use a modern Chrome, Edge, or Safari.";
+        setMediaError(unsupportedMsg);
+        setToastMessage(unsupportedMsg);
         return;
       }
 
@@ -140,10 +218,11 @@ function MeetingRoomInner() {
         }
 
         setLocalStream(stream);
+        setMediaError(null);
         setToastMessage(
           isVietnamese
-            ? "Đã kết nối Camera & Micro thực tế thành công!"
-            : "Real Webcam & Microphone live stream connected!"
+            ? "Đã kết nối Camera & Micro thành công."
+            : "Camera & Microphone connected."
         );
 
         // Set up Web Audio API to detect real mic speaking volume
@@ -177,17 +256,31 @@ function MeetingRoomInner() {
           };
 
           animFrameRef.current = requestAnimationFrame(checkVolume);
-        } catch (audioErr) {
-          console.warn("AudioContext setup notice:", audioErr);
+        } catch {
+          // Ignore AudioContext setup fallback
         }
       } catch (err: unknown) {
-        console.warn("Camera/Mic not granted or unavailable, fallback to avatar mode:", err);
-        setMediaError(isVietnamese ? "Không thể truy cập camera/micro, chuyển sang chế độ Avatar" : "Camera/Mic not granted, using Avatar fallback");
-        setToastMessage(
-          isVietnamese
-            ? "Đã vào phòng ở chế độ Avatar (Chưa bật quyền Camera)"
-            : "Entered room in Avatar mode (Camera permission not granted)"
-        );
+        const errName = (err as { name?: string })?.name || "";
+        let friendlyError = isVietnamese
+          ? "Không thể truy cập camera/micro, chuyển sang chế độ Avatar."
+          : "Camera/Mic unavailable, using Avatar fallback.";
+
+        if (errName === "NotAllowedError" || errName === "PermissionDeniedError") {
+          friendlyError = isVietnamese
+            ? "Quyền Camera/Micro đang bị chặn. Hãy mở biểu tượng ổ khóa trên thanh địa chỉ để cấp quyền."
+            : "Camera/Microphone permission denied. Please allow access in your browser site settings.";
+        } else if (errName === "NotFoundError" || errName === "DevicesNotFoundError") {
+          friendlyError = isVietnamese
+            ? "Không tìm thấy thiết bị Camera hoặc Micro. Bạn vẫn có thể nghe và chat trong phòng."
+            : "No Camera or Microphone device detected. You can still listen and chat.";
+        } else if (errName === "NotReadableError" || errName === "TrackStartError") {
+          friendlyError = isVietnamese
+            ? "Camera/Micro đang được ứng dụng khác sử dụng. Hãy đóng ứng dụng đó rồi thử lại."
+            : "Camera or Microphone is currently in use by another application.";
+        }
+
+        setMediaError(friendlyError);
+        setToastMessage(friendlyError);
       }
     }
 
@@ -214,6 +307,36 @@ function MeetingRoomInner() {
     };
   }, [localStream, screenStream]);
 
+  // Notify backend with keepalive when tab/browser closes unexpectedly
+  React.useEffect(() => {
+    if (!participantId) return;
+    const targetRoomKey = meetingMongoId || roomId;
+
+    const handlePageHide = () => {
+      try {
+        const token =
+          typeof window !== "undefined"
+            ? window.localStorage.getItem("meetspace_token")
+            : null;
+        fetch(
+          `${getApiBaseUrl()}/meetings/${encodeURIComponent(targetRoomKey)}/participants/leave?participantId=${encodeURIComponent(participantId)}`,
+          {
+            method: "POST",
+            keepalive: true,
+            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          }
+        ).catch(() => {});
+      } catch {
+        // Ignore network errors during tab teardown
+      }
+    };
+
+    window.addEventListener("pagehide", handlePageHide);
+    return () => {
+      window.removeEventListener("pagehide", handlePageHide);
+    };
+  }, [meetingMongoId, roomId, participantId]);
+
   // 4. Real STOMP WebSocket Connection for In-Meeting Chat
   const stompServiceRef = React.useRef<MeetingStompService | null>(null);
 
@@ -229,9 +352,7 @@ function MeetingRoomInner() {
         id: msg.id || `msg-${Date.now()}`,
         senderId: msg.sender?.id || "sender",
         senderName: msg.sender?.displayName || "Participant",
-        senderAvatar:
-          msg.sender?.avatarUrl ||
-          "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
+        senderAvatar: msg.sender?.avatarUrl,
         content: msg.content,
         timestamp: msg.sentAt
           ? new Date(msg.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
@@ -246,6 +367,10 @@ function MeetingRoomInner() {
       });
     };
 
+    const handleWebRTCSignal = (signal: WebRTCSignal) => {
+      webrtcServiceRef.current?.handleIncomingSignal(signal);
+    };
+
     const stompService = new MeetingStompService(
       targetRoomKey,
       handleNewStompMessage,
@@ -254,44 +379,185 @@ function MeetingRoomInner() {
         if (connected) {
           setToastMessage(
             isVietnamese
-              ? "Đã kết nối STOMP WebSocket trực tiếp!"
-              : "STOMP WebSocket Live connected!"
+              ? "Đã kết nối STOMP & WebRTC trực tiếp!"
+              : "STOMP & WebRTC Live connected!"
           );
+          // Broadcast presence to WebRTC peer mesh
+          webrtcServiceRef.current?.join();
         }
-      }
+      },
+      handleWebRTCSignal
     );
 
     stompServiceRef.current = stompService;
 
-    // Connect to WebSocket with token from localStorage
+    // Initialize WebRTC P2P Mesh Engine BEFORE connecting STOMP/HTTP signaling
+    const myId = participantId || clientPeerIdRef.current;
+    const webrtc = new WebRTCMeetingService(
+      targetRoomKey,
+      myId,
+      displayName,
+      localStream,
+      (sig) => stompService.sendSignal(sig),
+      (peerId, stream, peerName) => {
+        setRemoteStreams((prev) => {
+          const next = { ...prev, [peerId]: stream };
+          if (peerName) {
+            next[peerName] = stream;
+          }
+          return next;
+        });
+        setToastMessage(
+          isVietnamese
+            ? `Đã nhận luồng Webcam trực tiếp từ ${peerName || "thành viên"}`
+            : `Live WebRTC video received from ${peerName || "peer"}`
+        );
+      },
+      (peerId) => {
+        setRemoteStreams((prev) => {
+          const next = { ...prev };
+          delete next[peerId];
+          return next;
+        });
+      },
+      (health) => {
+        if (health === "reconnecting" || health === "disconnected") {
+          setNetworkStatus("reconnecting");
+        } else if (health === "connected") {
+          setNetworkStatus((prev) => {
+            if (prev === "reconnecting") {
+              window.setTimeout(() => setNetworkStatus("ok"), 3200);
+              return "reconnected";
+            }
+            return "ok";
+          });
+        }
+      }
+    );
+    webrtcServiceRef.current = webrtc;
+
+    // Connect to WebSocket (with automatic HTTP signaling fallback for ngrok/single-port)
     const token = typeof window !== "undefined" ? localStorage.getItem("meetspace_access_token") : null;
     stompService.connect(token || undefined);
+    webrtc.join();
 
-    // Also fetch chat message history from MongoDB
-    chatApi
-      .getMessages(targetRoomKey)
-      .then((history) => {
-        if (history?.content && history.content.length > 0) {
-          const mappedHistory: ChatMessage[] = history.content.map((m: ApiChatMessage) => ({
-            id: m.id,
-            senderId: m.sender?.participantId || "sender",
-            senderName: m.sender?.displayName || "Participant",
-            senderAvatar: m.sender?.avatarUrl || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
-            content: m.content,
-            timestamp: m.sentAt
-              ? new Date(m.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-              : "10:00 AM",
-            isCurrentUser: m.sender?.displayName === displayName,
-          }));
-          setMessages(mappedHistory);
-        }
-      })
-      .catch(() => {});
+    // Initial fetch of chat message history from MongoDB
+    const syncChatHistory = () => {
+      chatApi
+        .getMessages(targetRoomKey)
+        .then((history) => {
+          if (history?.content && history.content.length > 0) {
+            const mappedHistory: ChatMessage[] = history.content.map((m: ApiChatMessage) => ({
+              id: m.id,
+              senderId: m.sender?.participantId || "sender",
+              senderName: m.sender?.displayName || "Participant",
+              senderAvatar: m.sender?.avatarUrl,
+              content: m.content,
+              timestamp: m.sentAt
+                ? new Date(m.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                : "10:00 AM",
+              isCurrentUser: m.sender?.displayName === displayName,
+            }));
+            setMessages((prev) => {
+              const existingIds = new Set(prev.map((item) => item.id));
+              const freshMsgs = mappedHistory.filter((item) => !existingIds.has(item.id));
+              return freshMsgs.length > 0 ? [...prev, ...freshMsgs] : prev;
+            });
+          }
+        })
+        .catch(() => {});
+    };
+
+    // Synchronize participants currently joined from MongoDB
+    const syncParticipants = () => {
+      participantApi
+        .getParticipants(targetRoomKey)
+        .then((dbParticipants: ApiParticipant[]) => {
+          if (dbParticipants && dbParticipants.length > 0) {
+            // Check if current user was admitted from waiting room
+            if (participantId) {
+              const mySelfDb = dbParticipants.find((p) => p.id === participantId);
+              if (mySelfDb && mySelfDb.status === "JOINED") {
+                setIsInWaitingRoom(false);
+              }
+            }
+
+            // Waiting participants list for Host
+            const waitings: Participant[] = dbParticipants
+              .filter((p) => p.status === "WAITING")
+              .map((p) => ({
+                id: p.id,
+                name: p.displayName,
+                email: p.email || "",
+                role: "Participant",
+                isMuted: true,
+                isCameraOff: true,
+              }));
+            setWaitingParticipants(waitings);
+
+            setParticipants((prev) => {
+              const mySelfDb = participantId
+                ? dbParticipants.find((p) => p.id === participantId)
+                : dbParticipants.find((p) => p.displayName === displayName);
+
+              const self: Participant = prev.find((p) => p.id === "user-current") || {
+                id: "user-current",
+                name: displayName,
+                email: mySelfDb?.email || "",
+                role: mySelfDb?.role === "CO_HOST" ? "Co-host" : mySelfDb?.role === "PARTICIPANT" ? "Participant" : "Host",
+                isMuted: initMic,
+                isCameraOff: initCam,
+              };
+
+              const remotes: Participant[] = dbParticipants
+                .filter((p) => {
+                  if (p.status !== "JOINED") return false;
+                  if (participantId) return p.id !== participantId;
+                  return p.displayName !== displayName;
+                })
+                .map((p) => {
+                  const existing = prev.find((prevP) => prevP.id === p.id);
+                  return {
+                    id: p.id,
+                    name: p.displayName,
+                    email: p.email || "",
+                    role: (p.role === "HOST" ? "Host" : p.role === "CO_HOST" ? "Co-host" : "Participant"),
+                    isMuted: existing ? existing.isMuted : false,
+                    isCameraOff: existing ? existing.isCameraOff : false,
+                    isSpeaking: existing?.isSpeaking ?? false,
+                    isHandRaised: existing?.isHandRaised ?? false,
+                  };
+                });
+
+              return [self, ...remotes];
+            });
+          }
+        })
+        .catch(() => {});
+    };
+
+    syncChatHistory();
+    syncParticipants();
+
+    // 3-second heartbeat sync for multi-user presence & chat fallback
+    const syncTimer = setInterval(() => {
+      syncChatHistory();
+      syncParticipants();
+    }, 3000);
 
     return () => {
+      clearInterval(syncTimer);
+      webrtc.destroy();
       stompService.disconnect();
     };
   }, [roomId, meetingMongoId, displayName, participantId, isVietnamese]);
+
+  // Keep WebRTC active peer connection tracks in sync when localStream changes
+  React.useEffect(() => {
+    if (webrtcServiceRef.current && localStream) {
+      webrtcServiceRef.current.updateLocalStream(localStream);
+    }
+  }, [localStream]);
 
   // Timer
   React.useEffect(() => {
@@ -407,9 +673,8 @@ function MeetingRoomInner() {
 
     const optimisticMsg: ChatMessage = {
       id: `msg-${Date.now()}`,
-      senderId: participantId || currentUser.id,
+      senderId: participantId || "user-current",
       senderName: displayName,
-      senderAvatar: currentUser.avatar,
       content,
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       isCurrentUser: true,
@@ -431,8 +696,8 @@ function MeetingRoomInner() {
       try {
         await chatApi.sendMessage(
           targetRoomKey,
-          content,
-          participantId || "host-participant"
+          participantId || "host-participant",
+          content
         );
       } catch (err) {
         console.warn("REST chat fallback error:", err);
@@ -440,12 +705,9 @@ function MeetingRoomInner() {
     }
   };
 
-  const handleTriggerReaction = (emoji: string) => {
-    const id = Date.now() + Math.random();
-    setFlyingReactions((prev) => [...prev, { id, emoji }]);
-    setTimeout(() => {
-      setFlyingReactions((prev) => prev.filter((r) => r.id !== id));
-    }, 2000);
+  const handleTriggerReaction = (label: string) => {
+    setToastMessage(`${displayName}: ${label}`);
+    window.setTimeout(() => setToastMessage(null), 2200);
   };
 
   const handleMuteAll = () => {
@@ -457,17 +719,281 @@ function MeetingRoomInner() {
   };
 
   const handleLeaveMeeting = () => {
+    const targetRoomKey = meetingMongoId || roomId;
+    if (participantId) {
+      participantApi.leaveMeeting(targetRoomKey, participantId).catch(() => {});
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    }
+    if (recTimerRef.current) {
+      clearInterval(recTimerRef.current);
+    }
     if (localStream) {
       localStream.getTracks().forEach((track) => track.stop());
     }
     if (screenStream) {
       screenStream.getTracks().forEach((track) => track.stop());
     }
+    webrtcServiceRef.current?.destroy();
+    stompServiceRef.current?.disconnect();
     router.push("/dashboard");
   };
 
+  // Real Meeting Video & Audio Recording with MediaRecorder API
+  const handleToggleRecording = async () => {
+    if (!isRecording) {
+      const streamToRecord = screenStream || localStream;
+      if (!streamToRecord) {
+        setToastMessage(
+          isVietnamese
+            ? "Vui lòng bật Camera hoặc Chia sẻ màn hình để bắt đầu ghi hình!"
+            : "Please turn on Camera or Screen Share to record!"
+        );
+        return;
+      }
+
+      try {
+        const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
+          ? "video/webm;codecs=vp9,opus"
+          : MediaRecorder.isTypeSupported("video/webm")
+          ? "video/webm"
+          : "video/mp4";
+
+        const recorder = new MediaRecorder(streamToRecord, { mimeType });
+        recordedChunksRef.current = [];
+
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) {
+            recordedChunksRef.current.push(e.data);
+          }
+        };
+
+        recorder.onstop = async () => {
+          const blob = new Blob(recordedChunksRef.current, { type: mimeType });
+          const url = URL.createObjectURL(blob);
+          const durationFormatted = `${Math.floor(recDuration / 60)
+            .toString()
+            .padStart(2, "0")}:${(recDuration % 60).toString().padStart(2, "0")}`;
+
+          // 1. Download file directly to user device
+          const a = document.createElement("a");
+          a.style.display = "none";
+          a.href = url;
+          a.download = `meetspace-${roomId}-${Date.now()}.webm`;
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => {
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+          }, 100);
+
+          // 2. Upload to MongoDB backend storage
+          try {
+            const formData = new FormData();
+            formData.append("file", blob, `meetspace-${roomId}.webm`);
+            formData.append("meetingId", roomId);
+            formData.append("title", meetingTitle);
+            formData.append("hostName", displayName);
+            formData.append("duration", durationFormatted);
+
+            await recordingsApi.uploadRecording(formData);
+            setToastMessage(
+              isVietnamese
+                ? "Đã lưu bản ghi hình vào Thư viện và Tải về máy thành công!"
+                : "Recording saved to Library & Downloaded successfully!"
+            );
+          } catch (uploadErr) {
+            console.warn("Upload recording error:", uploadErr);
+          }
+        };
+
+        recorder.start(1000);
+        mediaRecorderRef.current = recorder;
+        setIsRecording(true);
+        setRecDuration(0);
+
+        recTimerRef.current = setInterval(() => {
+          setRecDuration((s) => s + 1);
+        }, 1000);
+
+        setToastMessage(
+          isVietnamese
+            ? "Đang ghi hình cuộc họp (Video & Audio HD)..."
+            : "Recording in progress (HD Video & Audio)..."
+        );
+      } catch (err) {
+        console.error("Failed to start MediaRecorder:", err);
+        setToastMessage(
+          isVietnamese
+            ? "Không thể bắt đầu ghi hình trên trình duyệt này."
+            : "Failed to initialize MediaRecorder on this browser."
+        );
+      }
+    } else {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        mediaRecorderRef.current.stop();
+      }
+      if (recTimerRef.current) {
+        clearInterval(recTimerRef.current);
+      }
+      setIsRecording(false);
+    }
+  };
+
+  const handleAdmitParticipant = async (targetId: string) => {
+    try {
+      const targetRoomKey = meetingMongoId || roomId;
+      await participantApi.admitParticipant(targetRoomKey, targetId);
+      setWaitingParticipants((prev) => prev.filter((p) => p.id !== targetId));
+      setToastMessage(isVietnamese ? "Đã duyệt thành viên vào cuộc họp!" : "Admitted participant to meeting!");
+    } catch (err) {
+      console.warn("Failed to admit participant:", err);
+    }
+  };
+
+  const handleRejectParticipant = async (targetId: string) => {
+    try {
+      const targetRoomKey = meetingMongoId || roomId;
+      await participantApi.removeParticipant(targetRoomKey, targetId);
+      setWaitingParticipants((prev) => prev.filter((p) => p.id !== targetId));
+      setToastMessage(isVietnamese ? "Đã từ chối thành viên vào phòng!" : "Declined participant from meeting!");
+    } catch (err) {
+      console.warn("Failed to reject participant:", err);
+    }
+  };
+
+  // Boundary states: Not Found / Ended / Room Full / Rejected by Host
+  if (roomIssue !== "none") {
+    const issueMap = {
+      not_found: {
+        title: isVietnamese ? "Phòng này không tồn tại hoặc link đã sai." : "Room not found or invalid link.",
+        desc: isVietnamese
+          ? "Kiểm tra lại mã chuyến họp hoặc nhờ người tổ chức gửi lại đường dẫn mới."
+          : "Double-check the room code or ask the host for an updated link.",
+      },
+      ended: {
+        title: isVietnamese ? "Phòng họp này đã kết thúc." : "This meeting has ended.",
+        desc: isVietnamese
+          ? "Chuyến họp đã cập bến và đóng cửa. Bạn có thể mở phòng mới hoặc xem lại lịch sử."
+          : "The session is closed. You can open a new room or view past meetings.",
+      },
+      full: {
+        title: isVietnamese ? "Phòng họp hiện đã đủ số người tối đa." : "Room is currently full.",
+        desc: isVietnamese
+          ? "Vui lòng thử lại sau ít phút hoặc liên hệ chủ phòng."
+          : "Please try again shortly or contact the meeting host.",
+      },
+      rejected: {
+        title: isVietnamese ? "Chủ phòng chưa duyệt yêu cầu vào phòng." : "Entry request declined.",
+        desc: isVietnamese
+          ? "Yêu cầu tham gia phòng của bạn đã bị từ chối hoặc phòng chờ đã đóng."
+          : "Your request to join from the waiting room was declined.",
+      },
+    };
+    const info = issueMap[roomIssue];
+    return (
+      <div className="min-h-screen w-full bg-room text-paper flex flex-col items-center justify-center p-6">
+        <div className="max-w-md w-full bg-room-soft border border-paper/15 rounded-sm p-8 space-y-5 shadow-hard-room">
+          <span className="inline-block font-mono text-[11px] uppercase tracking-wider px-2 py-0.5 border border-danger/60 bg-danger/20 text-paper rounded-sm">
+            CHUYẾN {roomId.toUpperCase()}
+          </span>
+          <h1 className="font-editorial text-2xl font-medium text-paper leading-snug">
+            {info.title}
+          </h1>
+          <p className="text-xs text-paper/70 leading-relaxed">{info.desc}</p>
+          <div className="flex items-center gap-3 pt-2">
+            <Button variant="accent" onClick={() => router.push("/meetings")} className="flex-1 text-xs">
+              {isVietnamese ? "Về bảng giờ họp" : "Back to timetable"}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => router.push("/join")}
+              className="flex-1 text-xs bg-room text-paper border-paper/30 hover:bg-room-soft"
+            >
+              {isVietnamese ? "Nhập mã khác" : "Enter another code"}
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Waiting Room View for Attendees waiting for Host approval
+  if (isInWaitingRoom) {
+    return (
+      <div className="min-h-screen w-full bg-room text-paper flex flex-col items-center justify-center p-6 relative overflow-hidden">
+        <div className="max-w-md w-full bg-room-soft border border-paper/15 rounded-sm p-8 flex flex-col items-center text-center space-y-6 relative z-10 shadow-hard-room">
+          <div className="w-12 h-12 rounded-sm bg-accent/15 border border-accent flex items-center justify-center">
+            <span className="w-3 h-3 rounded-full bg-accent animate-led-breathe" />
+          </div>
+
+          <div className="space-y-1.5">
+            <h2 className="font-editorial text-2xl font-medium text-paper tracking-tight">{meetingTitle}</h2>
+            <p className="font-mono text-xs text-paper/65 uppercase tracking-wider">CHUYẾN {roomId.toUpperCase()}</p>
+          </div>
+
+          <div className="p-4 rounded-sm bg-room border border-paper/15 w-full space-y-2 text-left">
+            <p className="text-xs font-semibold text-paper">
+              {isVietnamese ? "Vui lòng đợi trong phòng chờ" : "Please wait in the waiting room"}
+            </p>
+            <p className="text-xs text-paper/70 leading-relaxed">
+              {isVietnamese
+                ? "Chủ phòng (Host) đã bật chế độ phòng chờ. Bạn sẽ được tự động đưa vào cuộc họp ngay khi được duyệt..."
+                : "The host has enabled the waiting room. You will automatically join as soon as you are admitted..."}
+            </p>
+          </div>
+
+          {/* User Self Camera Preview while waiting */}
+          <div className="w-56 h-36 rounded-sm bg-room overflow-hidden relative border border-paper/20 flex items-center justify-center">
+            {localStream && !isCameraOff ? (
+              <video
+                ref={(el) => {
+                  if (el && localStream) el.srcObject = localStream;
+                }}
+                autoPlay
+                playsInline
+                muted
+                className="w-full h-full object-cover -scale-x-100"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center font-mono text-xs text-paper/60">
+                {isVietnamese ? "Camera đã tắt" : "Camera off"}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3 w-full">
+            <Button
+              onClick={handleToggleMic}
+              variant="outline"
+              className="flex-1 bg-room border-paper/25 text-paper hover:bg-room-soft text-xs h-10"
+            >
+              {isMuted ? (isVietnamese ? "Bật Mic" : "Unmute") : (isVietnamese ? "Tắt Mic" : "Mute")}
+            </Button>
+            <Button
+              onClick={handleToggleCamera}
+              variant="outline"
+              className="flex-1 bg-room border-paper/25 text-paper hover:bg-room-soft text-xs h-10"
+            >
+              {isCameraOff ? (isVietnamese ? "Bật Cam" : "Start Cam") : (isVietnamese ? "Tắt Cam" : "Stop Cam")}
+            </Button>
+          </div>
+
+          <Button
+            onClick={() => router.push("/meetings")}
+            variant="destructive"
+            className="w-full text-xs font-medium h-10"
+          >
+            {isVietnamese ? "Rời khỏi phòng chờ" : "Leave Waiting Room"}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col h-screen w-full bg-[#141E2B] overflow-hidden select-none relative">
+    <div className="room-surface flex flex-col h-screen w-full bg-room text-paper overflow-hidden select-none relative">
       {/* Top Header */}
       <MeetingHeader
         meetingTitle={meetingTitle}
@@ -495,6 +1021,7 @@ function MeetingRoomInner() {
           screenSharerName={displayName}
           localStream={localStream}
           screenStream={screenStream}
+          remoteStreams={remoteStreams}
         />
 
         {/* Right Collapsible Panel */}
@@ -504,6 +1031,9 @@ function MeetingRoomInner() {
             onClose={() => setActivePanel(null)}
             onMuteAll={handleMuteAll}
             onInvite={() => handleTogglePanel("info")}
+            waitingParticipants={waitingParticipants}
+            onAdmit={handleAdmitParticipant}
+            onReject={handleRejectParticipant}
           />
         )}
 
@@ -541,27 +1071,55 @@ function MeetingRoomInner() {
         unreadChatCount={activePanel !== "chat" ? 2 : 0}
         onTriggerReaction={handleTriggerReaction}
         onLeaveMeeting={handleLeaveMeeting}
+        isRecording={isRecording}
+        onToggleRecording={handleToggleRecording}
+        recordingDurationSeconds={recDuration}
       />
 
-      {/* Floating Status Notification Toast */}
-      {toastMessage && (
-        <div className="absolute top-18 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-black/85 backdrop-blur-md text-white text-xs border border-white/20 shadow-2xl flex items-center gap-2 animate-in fade-in slide-in-from-top duration-300">
-          <span className="w-2 h-2 rounded-full bg-[#739B85] animate-ping" />
-          <span>{toastMessage}</span>
+      {/* Network Jitter / Reconnected Banner */}
+      {networkStatus !== "ok" && (
+        <div
+          role="status"
+          className={`absolute top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-sm border font-mono text-xs flex items-center gap-2 shadow-hard-room ${
+            networkStatus === "reconnecting"
+              ? "bg-room-soft border-accent text-paper"
+              : "bg-room-soft border-moss text-paper"
+          }`}
+        >
+          <span
+            className={`w-2 h-2 rounded-full ${
+              networkStatus === "reconnecting" ? "bg-accent animate-led-breathe" : "bg-moss"
+            }`}
+          />
+          <span>
+            {networkStatus === "reconnecting"
+              ? isVietnamese
+                ? "Mạng đang chập chờn, đang nối lại…"
+                : "Connection unstable, reconnecting…"
+              : isVietnamese
+              ? "Kết nối lại thành công"
+              : "Reconnected successfully"}
+          </span>
         </div>
       )}
 
-      {/* Flying Floating Emoji Reactions */}
-      <div className="absolute inset-0 pointer-events-none z-50 overflow-hidden">
-        {flyingReactions.map((r) => (
-          <div
-            key={r.id}
-            className="absolute bottom-24 right-20 text-3xl animate-bounce transform -translate-y-24 transition-all opacity-90"
-          >
-            {r.emoji}
-          </div>
-        ))}
-      </div>
+      {/* Floating Status Notification Toast */}
+      {toastMessage && networkStatus === "ok" && (
+        <div className="bg-room-soft border border-paper/20 absolute top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-sm text-paper text-xs flex items-center gap-2.5 shadow-hard-room">
+          <span className="w-2 h-2 rounded-full bg-moss" />
+          <span className="font-medium">{toastMessage}</span>
+        </div>
+      )}
+
+      {/* Device Notice Pill when Hardware Blocked/Unavailable */}
+      {mediaError && (
+        <div className="bg-room-soft border border-danger/60 absolute bottom-22 left-4 z-40 max-w-sm px-3.5 py-2.5 rounded-sm text-paper text-xs shadow-hard-room">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-accent block mb-0.5">
+            {isVietnamese ? "Thiết bị âm thanh / hình ảnh" : "Audio / Video Notice"}
+          </span>
+          <p className="text-paper/85 leading-relaxed">{mediaError}</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -570,10 +1128,12 @@ export default function MeetingRoomPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="flex items-center justify-center h-screen bg-[#141E2B] text-white">
+        <div className="flex items-center justify-center h-screen bg-room text-paper">
           <div className="flex flex-col items-center gap-3">
-            <div className="w-8 h-8 border-2 border-white/20 border-t-[#D4A477] rounded-full animate-spin" />
-            <span className="text-xs text-white/60">Đang khởi tạo phòng họp...</span>
+            <span className="w-2.5 h-2.5 rounded-full bg-accent animate-led-breathe" />
+            <span className="font-mono text-xs text-paper/75 uppercase tracking-wider">
+              Đang khởi tạo phòng họp...
+            </span>
           </div>
         </div>
       }

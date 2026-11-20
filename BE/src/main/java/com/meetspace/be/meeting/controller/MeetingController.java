@@ -4,6 +4,7 @@ import com.meetspace.be.common.enums.MeetingStatus;
 import com.meetspace.be.common.response.ApiResponse;
 import com.meetspace.be.common.response.PageResponse;
 import com.meetspace.be.common.util.SecurityUtils;
+import com.meetspace.be.mail.service.EmailService;
 import com.meetspace.be.meeting.dto.CreateInstantMeetingRequest;
 import com.meetspace.be.meeting.dto.CreateScheduledMeetingRequest;
 import com.meetspace.be.meeting.dto.MeetingResponse;
@@ -31,6 +32,7 @@ public class MeetingController {
 
     private final MeetingService meetingService;
     private final ParticipantService participantService;
+    private final EmailService emailService;
 
     @PostMapping("/{meetingId}/join")
     @Operation(summary = "Join meeting endpoint and receive LiveKit connection credentials")
@@ -121,6 +123,27 @@ public class MeetingController {
         final String userId = SecurityUtils.getCurrentUserId();
         final MeetingResponse meeting = meetingService.cancelMeeting(meetingId, userId);
         return ResponseEntity.ok(ApiResponse.ok("Meeting cancelled successfully", meeting));
+    }
+
+    @PostMapping("/{meetingId}/invite")
+    @Operation(summary = "Send invitation email for meeting")
+    public ResponseEntity<ApiResponse<Void>> inviteParticipant(
+            @PathVariable final String meetingId,
+            @RequestParam final String email,
+            @RequestParam(required = false) final String joinUrl
+    ) {
+        final MeetingResponse meeting = meetingService.getMeetingById(meetingId);
+        final String effectiveJoinUrl = joinUrl != null ? joinUrl : "http://localhost:3000/meeting/" + meeting.getMeetingCode();
+        final String hostName = meeting.getHost() != null ? meeting.getHost().getFullName() : "MeetSpace Host";
+
+        emailService.sendMeetingInvitation(
+                email,
+                meeting.getTitle(),
+                meeting.getMeetingCode(),
+                effectiveJoinUrl,
+                hostName
+        );
+        return ResponseEntity.ok(ApiResponse.ok("Invitation email sent successfully"));
     }
 
     @GetMapping("/history")

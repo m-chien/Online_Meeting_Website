@@ -3,6 +3,7 @@ package com.meetspace.be.auth.service;
 import com.meetspace.be.auth.dto.AuthResponse;
 import com.meetspace.be.auth.dto.AuthResult;
 import com.meetspace.be.auth.dto.LoginRequest;
+import com.meetspace.be.auth.dto.OAuthLoginRequest;
 import com.meetspace.be.auth.dto.RegisterRequest;
 import com.meetspace.be.auth.entity.RefreshToken;
 import com.meetspace.be.auth.repository.RefreshTokenRepository;
@@ -112,6 +113,30 @@ public class AuthService {
                 });
             });
         }
+    }
+
+    @Transactional
+    public AuthResult loginWithOAuth(final OAuthLoginRequest request) {
+        AppUser user = userRepository.findByEmail(request.getEmail().toLowerCase().trim()).orElse(null);
+
+        if (user == null) {
+            user = AppUser.builder()
+                    .email(request.getEmail().toLowerCase().trim())
+                    .fullName(request.getFullName())
+                    .avatarUrl(request.getAvatarUrl() != null ? request.getAvatarUrl() : "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80")
+                    .accountRole(AccountRole.USER)
+                    .passwordHash(passwordEncoder.encode(java.util.UUID.randomUUID().toString()))
+                    .enabled(true)
+                    .build();
+            user = userRepository.save(user);
+        } else {
+            if (request.getAvatarUrl() != null && !request.getAvatarUrl().isBlank()) {
+                user.setAvatarUrl(request.getAvatarUrl());
+                user = userRepository.save(user);
+            }
+        }
+
+        return createAuthResult(user);
     }
 
     private AuthResult createAuthResult(final AppUser user) {

@@ -63,7 +63,14 @@ public class SecurityConfig {
                         ).permitAll()
                         // Public guest join verification endpoints & meeting lookup
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/meetings", "/api/v1/meetings/**").permitAll()
-                        .requestMatchers("/api/v1/meetings/*/join").permitAll()
+                        .requestMatchers(
+                                "/api/v1/meetings/*/join",
+                                "/api/v1/meetings/*/participants/join",
+                                "/api/v1/meetings/*/participants/leave",
+                                "/api/v1/meetings/*/messages",
+                                "/api/v1/meetings/*/webrtc/**"
+                        ).permitAll()
+                        .requestMatchers("/api/v1/recordings/**").permitAll()
                         // Public invitation responses
                         .requestMatchers("/api/v1/invitations/accept", "/api/v1/invitations/decline").permitAll()
                         // All other APIs require authentication

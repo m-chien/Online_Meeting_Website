@@ -1,6 +1,8 @@
 "use client";
 
 import { Client, IMessage, StompSubscription } from "@stomp/stompjs";
+import { WebRTCSignal } from "./webrtc";
+import { getApiBaseUrl } from "./api";
 
 export interface StompChatPayload {
   content: string;
@@ -22,32 +24,55 @@ export interface StompChatMessageResponse {
   sentAt: string;
 }
 
+interface HttpSignalEnvelope {
+  seq: number;
+  signal: WebRTCSignal;
+}
+
 export class MeetingStompService {
   private client: Client | null = null;
-  private subscription: StompSubscription | null = null;
+  private chatSubscription: StompSubscription | null = null;
+  private webrtcSubscription: StompSubscription | null = null;
   private isConnected = false;
   private meetingId: string;
   private onMessageReceived: (message: StompChatMessageResponse) => void;
   private onStatusChange?: (connected: boolean) => void;
+  private onSignalReceived?: (signal: WebRTCSignal) => void;
+  private httpPollTimer: ReturnType<typeof setInterval> | null = null;
+  private lastSignalSeq = 0;
+  private httpFallbackActive = false;
 
   constructor(
     meetingId: string,
     onMessageReceived: (message: StompChatMessageResponse) => void,
-    onStatusChange?: (connected: boolean) => void
+    onStatusChange?: (connected: boolean) => void,
+    onSignalReceived?: (signal: WebRTCSignal) => void
   ) {
     this.meetingId = meetingId;
     this.onMessageReceived = onMessageReceived;
     this.onStatusChange = onStatusChange;
+    this.onSignalReceived = onSignalReceived;
   }
 
   public connect(authToken?: string) {
     if (typeof window === "undefined") return;
 
-    // Determine backend host from location or localhost:8080
-    const host = window.location.hostname || "localhost";
-    const port = "8080";
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const brokerURL = `${protocol}//${host}:${port}/ws`;
+    // Start HTTP signaling polling fallback immediately so ngrok/single-port proxies still relay WebRTC
+    this.startHttpSignalPolling();
+
+    let brokerURL = process.env.NEXT_PUBLIC_WS_URL;
+    if (!brokerURL) {
+      const isLocal =
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1";
+
+      if (isLocal) {
+        brokerURL = "ws://localhost:8080/ws";
+      } else {
+        const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+        brokerURL = `${protocol}//${window.location.host}/ws`;
+      }
+    }
 
     const headers: Record<string, string> = {};
     if (authToken) {
@@ -61,25 +86,32 @@ export class MeetingStompService {
       reconnectDelay: 4000,
       heartbeatIncoming: 5000,
       heartbeatOutgoing: 5000,
-      debug: (str) => {
-        if (process.env.NODE_ENV !== "production") {
-          // console.debug("[STOMP]", str);
-        }
-      },
+      debug: () => {},
       onConnect: () => {
         this.isConnected = true;
         this.onStatusChange?.(true);
 
-        // Subscribe to meeting broadcast topic
-        const topic = `/topic/meetings/${this.meetingId}/messages`;
-        this.subscription = this.client?.subscribe(topic, (msg: IMessage) => {
-          try {
-            const data: StompChatMessageResponse = JSON.parse(msg.body);
-            this.onMessageReceived(data);
-          } catch (err) {
-            console.error("Failed to parse STOMP chat message", err);
-          }
-        }) || null;
+        const chatTopic = `/topic/meetings/${this.meetingId}/messages`;
+        this.chatSubscription =
+          this.client?.subscribe(chatTopic, (msg: IMessage) => {
+            try {
+              const data: StompChatMessageResponse = JSON.parse(msg.body);
+              this.onMessageReceived(data);
+            } catch (err) {
+              console.error("Failed to parse STOMP chat message", err);
+            }
+          }) || null;
+
+        const webrtcTopic = `/topic/meetings/${this.meetingId}/webrtc`;
+        this.webrtcSubscription =
+          this.client?.subscribe(webrtcTopic, (msg: IMessage) => {
+            try {
+              const signal: WebRTCSignal = JSON.parse(msg.body);
+              this.onSignalReceived?.(signal);
+            } catch (err) {
+              console.warn("Failed to parse WebRTC signal", err);
+            }
+          }) || null;
       },
       onDisconnect: () => {
         this.isConnected = false;
@@ -103,6 +135,41 @@ export class MeetingStompService {
     }
   }
 
+  private startHttpSignalPolling() {
+    if (this.httpPollTimer || !this.onSignalReceived) return;
+    this.httpFallbackActive = true;
+
+    const poll = async () => {
+      if (!this.httpFallbackActive) return;
+      // Only rely on HTTP poll when WebSocket STOMP isn't connected
+      if (this.isConnected) return;
+
+      try {
+        const res = await fetch(
+          `${getApiBaseUrl()}/meetings/${encodeURIComponent(this.meetingId)}/webrtc/signals?afterSeq=${this.lastSignalSeq}`
+        );
+        if (!res.ok) return;
+        const json = await res.json();
+        const items: HttpSignalEnvelope[] = json?.data || [];
+        for (const env of items) {
+          if (env.seq > this.lastSignalSeq) {
+            this.lastSignalSeq = env.seq;
+          }
+          if (env.signal) {
+            this.onSignalReceived?.(env.signal);
+          }
+        }
+      } catch {
+        // Ignore transient poll errors
+      }
+    };
+
+    // Immediate notify so HTTP-only peers fire join right away
+    this.onStatusChange?.(true);
+    poll();
+    this.httpPollTimer = setInterval(poll, 1000);
+  }
+
   public sendMessage(payload: StompChatPayload) {
     if (this.client && this.isConnected) {
       const destination = `/app/meetings/${this.meetingId}/chat.send`;
@@ -119,10 +186,38 @@ export class MeetingStompService {
     return false;
   }
 
+  public sendSignal(signal: WebRTCSignal) {
+    if (this.client && this.isConnected) {
+      const destination = `/app/meetings/${this.meetingId}/webrtc.signal`;
+      this.client.publish({
+        destination,
+        body: JSON.stringify(signal),
+      });
+      return true;
+    }
+
+    // Fallback HTTP relay through Next.js rewrite (/api/v1/*) when STOMP WS cannot upgrade (e.g. ngrok single-port)
+    fetch(`${getApiBaseUrl()}/meetings/${encodeURIComponent(this.meetingId)}/webrtc/signal`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(signal),
+    }).catch(() => {});
+    return true;
+  }
+
   public disconnect() {
-    if (this.subscription) {
-      this.subscription.unsubscribe();
-      this.subscription = null;
+    this.httpFallbackActive = false;
+    if (this.httpPollTimer) {
+      clearInterval(this.httpPollTimer);
+      this.httpPollTimer = null;
+    }
+    if (this.chatSubscription) {
+      this.chatSubscription.unsubscribe();
+      this.chatSubscription = null;
+    }
+    if (this.webrtcSubscription) {
+      this.webrtcSubscription.unsubscribe();
+      this.webrtcSubscription = null;
     }
     if (this.client) {
       this.client.deactivate();
@@ -136,4 +231,3 @@ export class MeetingStompService {
     return this.isConnected;
   }
 }
-
