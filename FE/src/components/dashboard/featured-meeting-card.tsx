@@ -8,43 +8,36 @@ import {
   Video,
   VideoOff,
   Share2,
-  MoreHorizontal,
   PhoneOff,
   Maximize2,
   Radio,
-  Volume2,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { VoiceWaveBars } from "@/components/ui/brand-icons";
 import { Meeting } from "@/types";
 import { useLanguage } from "@/lib/i18n";
+import { getInitials } from "@/lib/utils";
 
 interface FeaturedMeetingCardProps {
-  meeting: Meeting;
+  meeting: Meeting | null;
+  onCreateMeeting?: () => void;
 }
 
-export function FeaturedMeetingCard({ meeting }: FeaturedMeetingCardProps) {
+export function FeaturedMeetingCard({ meeting, onCreateMeeting }: FeaturedMeetingCardProps) {
   const { t, isVietnamese } = useLanguage();
   const [isMuted, setIsMuted] = React.useState(false);
   const [isVideoOff, setIsVideoOff] = React.useState(false);
   const [isSharing, setIsSharing] = React.useState(false);
   const [leftMeeting, setLeftMeeting] = React.useState(false);
-  const [elapsedSeconds, setElapsedSeconds] = React.useState(45 * 60 + 18); // 45m 18s initial
+  const [elapsedSeconds, setElapsedSeconds] = React.useState(0);
 
-  // Timer simulation
   React.useEffect(() => {
-    if (leftMeeting) return;
+    if (!meeting || leftMeeting) return;
     const interval = setInterval(() => {
       setElapsedSeconds((prev) => prev + 1);
     }, 1000);
     return () => clearInterval(interval);
-  }, [leftMeeting]);
+  }, [leftMeeting, meeting]);
 
   const formatTimer = (totalSecs: number) => {
     const mins = Math.floor(totalSecs / 60);
@@ -52,170 +45,166 @@ export function FeaturedMeetingCard({ meeting }: FeaturedMeetingCardProps) {
     return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   };
 
-  const activeSpeaker = meeting.participants.find((p) => p.isSpeaking) || meeting.participants[0];
+  if (!meeting) {
+    return (
+      <div className="relative w-full h-[320px] rounded-sm bg-room text-paper border border-ink shadow-hard flex flex-col items-center justify-center p-8 text-center">
+        <p className="font-mono text-xs uppercase tracking-wider text-paper/60 mb-2">
+          {isVietnamese ? "Trạng thái phòng" : "Room status"}
+        </p>
+        <h3 className="font-editorial text-2xl font-medium text-paper">
+          {isVietnamese ? "Chưa có chuyến họp nào đang chạy" : "No active meeting right now"}
+        </h3>
+        <p className="text-xs text-paper/70 mt-2 max-w-md leading-relaxed">
+          {isVietnamese
+            ? "Mở một phòng mới hoặc nhập mã chuyến để bắt đầu kết nối trực tiếp."
+            : "Start a new room or join with a code to connect directly."}
+        </p>
+        {onCreateMeeting && (
+          <Button variant="accent" onClick={onCreateMeeting} className="mt-5 text-xs">
+            {isVietnamese ? "Mở phòng mới" : "Open new room"}
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  const activeSpeaker =
+    meeting.participants.find((p) => p.isSpeaking) ||
+    meeting.participants[0] || {
+      id: "host",
+      name: meeting.host.name,
+      email: meeting.host.email,
+      avatar: meeting.host.avatar,
+      role: "Host" as const,
+      isMuted: false,
+      isCameraOff: false,
+    };
 
   if (leftMeeting) {
     return (
-      <div className="relative w-full h-[400px] md:h-[460px] rounded-2xl bg-[#1B2737] flex flex-col items-center justify-center text-white p-6 shadow-md border border-[#E5E9EE]">
-        <div className="w-14 h-14 rounded-full bg-white/10 flex items-center justify-center mb-3">
-          <PhoneOff className="w-6 h-6 text-[#D77F7F]" />
+      <div className="relative w-full h-[340px] rounded-sm bg-room text-paper border border-ink shadow-hard flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-12 h-12 rounded-sm bg-danger/20 border border-danger/50 flex items-center justify-center mb-4">
+          <PhoneOff className="w-5 h-5 text-danger" strokeWidth={1.5} />
         </div>
-        <h3 className="text-lg font-semibold">You have left the meeting</h3>
-        <p className="text-xs text-white/60 mt-1 mb-5">
-          {meeting.title} • Duration: {formatTimer(elapsedSeconds)}
+        <h3 className="font-editorial text-xl font-medium">
+          {isVietnamese ? "Bạn đã đóng khung xem trước" : "Preview paused"}
+        </h3>
+        <p className="font-mono text-xs text-paper/65 mt-1.5 mb-5">
+          {meeting.title} · {formatTimer(elapsedSeconds)}
         </p>
         <Button
           onClick={() => setLeftMeeting(false)}
-          className="bg-[#D4A477] text-white hover:bg-[#C59363] text-xs font-semibold px-5"
+          variant="accent"
+          className="text-xs px-5"
         >
-          Rejoin Meeting
+          {isVietnamese ? "Mở lại xem trước" : "Resume preview"}
         </Button>
       </div>
     );
   }
 
   return (
-    <div className="relative w-full h-[380px] sm:h-[420px] md:h-[460px] rounded-2xl overflow-hidden bg-[#1B2737] shadow-sm border border-[#293B52]/40 group flex flex-col justify-between">
-      {/* Background Main Participant Video Simulation */}
-      <div className="absolute inset-0 z-0">
-        <img
-          src={activeSpeaker.avatar || "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=1200&auto=format&fit=crop&q=80"}
-          alt={activeSpeaker.name}
-          className="w-full h-full object-cover object-center filter brightness-[0.92] contrast-[1.02]"
-        />
-        {/* Soft dark vignette gradient to ensure controls and metadata remain crisp */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#1B2737]/90 via-transparent to-[#1B2737]/60" />
+    <div className="relative w-full h-[360px] sm:h-[400px] rounded-sm overflow-hidden bg-room border border-ink shadow-hard flex flex-col justify-between">
+      {/* Center Speaker Card */}
+      <div className="absolute inset-0 z-0 flex items-center justify-center bg-room-soft">
+        <div className="w-24 h-24 rounded-full bg-room border border-paper/25 flex items-center justify-center text-paper font-mono text-2xl font-medium">
+          {getInitials(activeSpeaker.name)}
+        </div>
       </div>
 
-      {/* Top Bar inside Video Card */}
+      {/* Top Bar inside Card */}
       <div className="relative z-10 flex items-center justify-between p-4 sm:p-5">
-        <div className="flex items-center gap-2">
-          {/* Live indicator badge */}
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D77F7F]/90 text-white text-xs font-semibold backdrop-blur-md shadow-xs">
-            <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-accent text-accent-ink border border-ink font-mono text-[11px] uppercase tracking-wider">
+            <span className="w-2 h-2 rounded-full bg-moss" />
             <span>{t.liveBadge}</span>
           </div>
 
-          <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-black/40 text-white/90 text-xs backdrop-blur-md border border-white/10">
-            <Radio className="w-3.5 h-3.5 text-[#739B85]" />
-            <span className="font-mono">{formatTimer(elapsedSeconds)}</span>
+          <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-sm bg-room text-paper font-mono text-xs border border-paper/20">
+            <Radio className="w-3.5 h-3.5 text-moss" strokeWidth={1.5} />
+            <span className="tabular-nums">{formatTimer(elapsedSeconds)}</span>
           </div>
-
-          <Badge variant="outline" className="hidden md:inline-flex bg-black/30 text-white/90 border-white/20 text-xs">
-            {meeting.category || "Design"}
-          </Badge>
         </div>
 
-        {/* Enter Full Screen / Full Meeting Room Route */}
-        <Link
-          href={`/meeting/${meeting.roomId}`}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/40 hover:bg-black/60 text-white text-xs font-medium backdrop-blur-md border border-white/15 transition-all"
-        >
-          <span>{isVietnamese ? "Vào phòng họp" : "Full Room"}</span>
-          <Maximize2 className="w-3.5 h-3.5" />
+        <Link href={`/meeting/${meeting.roomId}`}>
+          <Button variant="accent" size="sm" className="gap-1.5 text-xs">
+            <span>{isVietnamese ? "Lên tàu" : "Open Room"}</span>
+            <Maximize2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+          </Button>
         </Link>
       </div>
 
-      {/* Active Speaker Info Overlay */}
-      <div className="relative z-10 px-5 mb-auto">
-        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/50 backdrop-blur-md border border-white/10 text-white text-xs shadow-md">
-          <span className="relative flex h-2.5 w-2.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#739B85] opacity-75" />
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#739B85]" />
-          </span>
-          <span className="font-semibold">{activeSpeaker.name}</span>
-          <span className="text-white/60">{isVietnamese ? "đang phát biểu" : "is speaking"}</span>
-          <Volume2 className="w-3.5 h-3.5 text-[#739B85] ml-1" />
+      {/* Active Speaker Pill */}
+      <div className="relative z-10 px-4 sm:px-5 mb-auto">
+        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-sm bg-room border border-paper/20 text-paper text-xs">
+          <VoiceWaveBars barClassName="bg-moss" />
+          <span className="font-medium">{activeSpeaker.name}</span>
+          <span className="text-paper/65">{isVietnamese ? "đang chủ trì" : "hosting"}</span>
         </div>
       </div>
 
-      {/* Bottom Floating Meeting Controls */}
-      <div className="relative z-10 p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3 bg-gradient-to-t from-black/80 to-transparent">
-        {/* Meeting Title & Room Details */}
+      {/* Bottom Controls */}
+      <div className="relative z-10 p-4 sm:p-5 bg-room/90 border-t border-paper/15 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="text-left w-full sm:w-auto">
-          <h2 className="text-white text-base sm:text-lg font-bold leading-tight drop-shadow-xs">
+          <h2 className="font-editorial text-paper text-lg sm:text-xl font-medium leading-tight">
             {meeting.title}
           </h2>
-          <p className="text-white/70 text-xs mt-0.5 font-mono">
-            ID: {meeting.roomId} • {meeting.participants.length} participants connected
+          <p className="text-paper/65 text-xs mt-1 font-mono uppercase tracking-wider">
+            CHUYẾN {meeting.roomId.toUpperCase()} · {meeting.participants.length}{" "}
+            {isVietnamese ? "thành viên" : "members"}
           </p>
         </div>
 
-        {/* Floating Meeting Control Bar */}
-        <div className="flex items-center gap-2 bg-black/50 backdrop-blur-md p-1.5 rounded-2xl border border-white/15 shadow-xl">
-          {/* Mic Button */}
+        <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => setIsMuted(!isMuted)}
-            title={isMuted ? "Unmute microphone" : "Mute microphone"}
-            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center transition-all ${
+            title={isMuted ? t.micOn : t.micOff}
+            className={`w-9 h-9 rounded-sm border flex items-center justify-center transition-colors cursor-pointer ${
               isMuted
-                ? "bg-[#D77F7F] text-white hover:bg-[#C86E6E]"
-                : "bg-white/20 text-white hover:bg-white/30"
+                ? "bg-danger border-ink text-accent-ink"
+                : "bg-room-soft border-paper/20 text-paper hover:border-paper/45"
             }`}
           >
-            {isMuted ? <MicOff className="w-4 h-4 sm:w-5 sm:h-5" /> : <Mic className="w-4 h-4 sm:w-5 sm:h-5" />}
+            {isMuted ? <MicOff className="w-4 h-4" strokeWidth={1.5} /> : <Mic className="w-4 h-4 text-moss" strokeWidth={1.5} />}
           </button>
 
-          {/* Camera Button */}
           <button
+            type="button"
             onClick={() => setIsVideoOff(!isVideoOff)}
-            title={isVideoOff ? "Turn on camera" : "Turn off camera"}
-            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center transition-all ${
+            title={isVideoOff ? t.cameraOn : t.cameraOff}
+            className={`w-9 h-9 rounded-sm border flex items-center justify-center transition-colors cursor-pointer ${
               isVideoOff
-                ? "bg-[#D77F7F] text-white hover:bg-[#C86E6E]"
-                : "bg-white/20 text-white hover:bg-white/30"
+                ? "bg-danger border-ink text-accent-ink"
+                : "bg-room-soft border-paper/20 text-paper hover:border-paper/45"
             }`}
           >
-            {isVideoOff ? <VideoOff className="w-4 h-4 sm:w-5 sm:h-5" /> : <Video className="w-4 h-4 sm:w-5 sm:h-5" />}
+            {isVideoOff ? <VideoOff className="w-4 h-4" strokeWidth={1.5} /> : <Video className="w-4 h-4" strokeWidth={1.5} />}
           </button>
 
-          {/* Share Screen Button */}
           <button
+            type="button"
             onClick={() => setIsSharing(!isSharing)}
-            title={isSharing ? "Stop sharing screen" : "Share screen"}
-            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center transition-all ${
+            title={isSharing ? t.stopShare : t.shareScreen}
+            className={`w-9 h-9 rounded-sm border flex items-center justify-center transition-colors cursor-pointer ${
               isSharing
-                ? "bg-[#739B85] text-white"
-                : "bg-white/20 text-white hover:bg-white/30"
+                ? "bg-accent border-ink text-accent-ink"
+                : "bg-room-soft border-paper/20 text-paper hover:border-paper/45"
             }`}
           >
-            <Share2 className="w-4 h-4 sm:w-5 sm:h-5" />
+            <Share2 className="w-4 h-4" strokeWidth={1.5} />
           </button>
 
-          {/* More Options Dropdown */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                title="More settings"
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/20 text-white hover:bg-white/30 flex items-center justify-center transition-all"
-              >
-                <MoreHorizontal className="w-4 h-4 sm:w-5 sm:h-5" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem className="text-xs">
-                Switch Audio Device
-              </DropdownMenuItem>
-              <DropdownMenuItem className="text-xs">
-                Virtual Background & Blur
-              </DropdownMenuItem>
-              <DropdownMenuItem className="text-xs">
-                Meeting Performance Stats
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* Leave Meeting Button */}
           <button
+            type="button"
             onClick={() => setLeftMeeting(true)}
-            title="Leave meeting"
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#D77F7F] text-white hover:bg-[#C86E6E] flex items-center justify-center transition-all shadow-md ml-1"
+            title={t.leaveRoom}
+            className="w-9 h-9 rounded-sm bg-danger border border-ink text-accent-ink flex items-center justify-center cursor-pointer"
           >
-            <PhoneOff className="w-4 h-4 sm:w-5 sm:h-5" />
+            <PhoneOff className="w-4 h-4" strokeWidth={1.5} />
           </button>
         </div>
       </div>
     </div>
   );
 }
-

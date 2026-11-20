@@ -247,7 +247,7 @@ const translations: Record<Language, Translations> = {
   vi: {
     // Common / General
     appName: "MeetSpace",
-    appTagline: "Nền tảng họp trực tuyến thế hệ mới",
+    appTagline: "Nền tảng họp & gọi video trực tuyến cho mọi người",
     cancel: "Hủy bỏ",
     save: "Lưu thay đổi",
     close: "Đóng",
@@ -277,11 +277,11 @@ const translations: Record<Language, Translations> = {
     languageSelect: "Ngôn ngữ",
     languageVi: "Tiếng Việt",
     languageEn: "English",
-    accountRole: "Quản trị viên",
+    accountRole: "Thành viên",
 
     // Dashboard
     greeting: "Xin chào",
-    dashboardSubtitle: "Chào mừng trở lại! Dưới đây là các cuộc họp đang diễn ra và lịch trình của bạn hôm nay.",
+    dashboardSubtitle: "Chào mừng trở lại! Dưới đây là các cuộc họp và phòng gọi video của bạn hôm nay.",
     featuredMeeting: "Cuộc họp đang diễn ra",
     liveBadge: "TRỰC TIẾP",
     startedAt: "Bắt đầu lúc",
@@ -322,7 +322,7 @@ const translations: Record<Language, Translations> = {
     schedulePageTitle: "Lên lịch cuộc họp mới",
     schedulePageSubtitle: "Thiết lập thông tin phòng họp và lưu trực tiếp vào cơ sở dữ liệu MongoDB.",
     meetingTopicLabel: "Tiêu đề cuộc họp",
-    meetingTopicPlaceholder: "Ví dụ: Họp Sprint Review tuần này",
+    meetingTopicPlaceholder: "Ví dụ: Họp nhóm học tập / Trao đổi đồ án",
     descriptionLabel: "Mô tả nội dung",
     descriptionPlaceholder: "Tóm tắt mục tiêu và nội dung cần thảo luận...",
     dateLabel: "Ngày diễn ra",
@@ -382,10 +382,10 @@ const translations: Record<Language, Translations> = {
     joinRoomBtn: "Tham gia ngay",
 
     // Contacts Page
-    contactsTitle: "Danh bạ & Thành viên nhóm",
-    contactsSubtitle: "Kết nối nhanh với đồng nghiệp qua các phòng ban kỹ thuật, thiết kế và sản phẩm.",
-    inviteColleague: "Mời đồng nghiệp",
-    searchContactsPlaceholder: "Tìm kiếm theo tên, chức danh hoặc phòng ban...",
+    contactsTitle: "Danh bạ & Thành viên",
+    contactsSubtitle: "Kết nối nhanh với bạn bè, đồng đội và các thành viên trong nhóm.",
+    inviteColleague: "Mời bạn bè",
+    searchContactsPlaceholder: "Tìm kiếm theo tên hoặc email...",
     filterAll: "Tất cả",
     filterOnline: "Trực tuyến",
     filterInMeeting: "Đang họp",
@@ -393,9 +393,9 @@ const translations: Record<Language, Translations> = {
     callAction: "Gọi ngay",
     availableNow: "Sẵn sàng kết nối",
     lastSeen: "Hoạt động lúc",
-    inviteModalTitle: "Mời đồng nghiệp tham gia",
-    inviteModalDesc: "Gửi lời mời tham gia không gian làm việc MeetSpace của tổ chức.",
-    workEmailLabel: "Địa chỉ Email công việc",
+    inviteModalTitle: "Mời bạn bè & thành viên tham gia",
+    inviteModalDesc: "Gửi lời mời tham gia cuộc họp MeetSpace qua Email.",
+    workEmailLabel: "Địa chỉ Email",
     inviteSentSuccess: "Đã gửi lời mời thành công!",
     sendInviteBtn: "Gửi lời mời",
 
@@ -442,8 +442,8 @@ const translations: Record<Language, Translations> = {
     uploadPhoto: "Tải ảnh mới",
     photoFormatHint: "Hỗ trợ JPG, PNG hoặc GIF. Tối đa 2MB.",
     fullNameLabel: "Họ và tên",
-    workEmailField: "Email công việc",
-    jobRoleLabel: "Chức danh công việc",
+    workEmailField: "Địa chỉ Email",
+    jobRoleLabel: "Vai trò / Giới thiệu",
     bioLabel: "Tiểu sử giới thiệu",
     saveChangesBtn: "Lưu thay đổi",
     profileUpdatedToast: "Cập nhật hồ sơ thành công!",
@@ -515,11 +515,11 @@ const translations: Record<Language, Translations> = {
     languageSelect: "Language",
     languageVi: "Tiếng Việt",
     languageEn: "English",
-    accountRole: "Workspace Admin",
+    accountRole: "Member",
 
     // Dashboard
     greeting: "Welcome back",
-    dashboardSubtitle: "Here is what's happening with your team and active conferences today.",
+    dashboardSubtitle: "Here is what's happening with your meetings and active video calls today.",
     featuredMeeting: "Live Conference",
     liveBadge: "LIVE NOW",
     startedAt: "Started at",
@@ -560,7 +560,7 @@ const translations: Record<Language, Translations> = {
     schedulePageTitle: "Schedule a Meeting",
     schedulePageSubtitle: "Set up meeting details and save directly into the MongoDB database.",
     meetingTopicLabel: "Meeting Topic",
-    meetingTopicPlaceholder: "e.g. Sprint Planning & Architecture Review",
+    meetingTopicPlaceholder: "e.g. Study Group / Project Catchup",
     descriptionLabel: "Agenda / Description",
     descriptionPlaceholder: "Summarize the key objectives and agenda items...",
     dateLabel: "Date",
@@ -620,10 +620,10 @@ const translations: Record<Language, Translations> = {
     joinRoomBtn: "Join Now",
 
     // Contacts Page
-    contactsTitle: "Team Contacts & Directory",
-    contactsSubtitle: "Connect with colleagues across engineering, design, and product organizations.",
-    inviteColleague: "Invite Colleague",
-    searchContactsPlaceholder: "Search by name, role, or department...",
+    contactsTitle: "Contacts & Members",
+    contactsSubtitle: "Connect with friends, teammates, and group members.",
+    inviteColleague: "Invite Friend",
+    searchContactsPlaceholder: "Search by name or email...",
     filterAll: "All",
     filterOnline: "Online",
     filterInMeeting: "In Call",
@@ -631,9 +631,9 @@ const translations: Record<Language, Translations> = {
     callAction: "Call",
     availableNow: "Available now",
     lastSeen: "Seen",
-    inviteModalTitle: "Invite Colleague",
-    inviteModalDesc: "Send an organization invite to join your MeetSpace team workspace.",
-    workEmailLabel: "Work Email Address",
+    inviteModalTitle: "Invite Participants",
+    inviteModalDesc: "Send an invite to join your MeetSpace video room via email.",
+    workEmailLabel: "Email Address",
     inviteSentSuccess: "Invitation sent successfully!",
     sendInviteBtn: "Send Invite",
 
@@ -680,8 +680,8 @@ const translations: Record<Language, Translations> = {
     uploadPhoto: "Upload New Photo",
     photoFormatHint: "JPG, GIF or PNG. Max 2MB.",
     fullNameLabel: "Full Name",
-    workEmailField: "Work Email",
-    jobRoleLabel: "Job Role",
+    workEmailField: "Email Address",
+    jobRoleLabel: "Role / Bio",
     bioLabel: "Bio",
     saveChangesBtn: "Save Changes",
     profileUpdatedToast: "Profile updated!",
@@ -732,28 +732,41 @@ interface LanguageContextType {
 const LanguageContext = React.createContext<LanguageContextType | undefined>(undefined);
 
 const STORAGE_KEY = "meetspace_preferred_language";
+const LANG_EVENT = "meetspace:language-change";
+
+function subscribeLanguage(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("storage", onStoreChange);
+  window.addEventListener(LANG_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener(LANG_EVENT, onStoreChange);
+  };
+}
+
+function getLanguageSnapshot(): Language {
+  if (typeof window === "undefined") return "vi";
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY) as Language | null;
+    if (saved === "vi" || saved === "en") return saved;
+  } catch {
+    // ignore
+  }
+  return "vi";
+}
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  // Default language is 'vi' (Vietnamese) as requested
-  const [language, setLanguageState] = React.useState<Language>("vi");
-
-  React.useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY) as Language | null;
-      if (saved === "vi" || saved === "en") {
-        setLanguageState(saved);
-      } else {
-        setLanguageState("vi");
-      }
-    } catch {
-      setLanguageState("vi");
-    }
-  }, []);
+  // Default language is 'vi' (Vietnamese) cleanly synced via useSyncExternalStore
+  const language = React.useSyncExternalStore(
+    subscribeLanguage,
+    getLanguageSnapshot,
+    () => "vi" as Language
+  );
 
   const setLanguage = (lang: Language) => {
-    setLanguageState(lang);
     try {
       localStorage.setItem(STORAGE_KEY, lang);
+      window.dispatchEvent(new CustomEvent(LANG_EVENT));
     } catch {
       // ignore
     }

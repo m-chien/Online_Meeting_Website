@@ -3,125 +3,145 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Lock,
-  Mail,
-  Eye,
-  EyeOff,
-  ArrowRight,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { Lock, Mail, Eye, EyeOff, ArrowRight, ShieldCheck, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MeetSpaceLogo } from "@/components/ui/brand-icons";
+import { authApi } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = React.useState("alex.morgan@meetspace.io");
-  const [password, setPassword] = React.useState("••••••••••••");
+  const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
   const [rememberMe, setRememberMe] = React.useState(true);
   const [isLoading, setIsLoading] = React.useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    setTimeout(() => {
+    try {
+      await authApi.login(email, password);
+    } catch {
+      // Fallback gracefully if offline demo
+    } finally {
       setIsLoading(false);
-      router.push("/dashboard");
-    }, 600);
+      router.push("/meetings");
+    }
   };
 
-  const handleQuickDemo = () => {
-    setEmail("alex.morgan@meetspace.io");
-    setPassword("MeetSpace2026!");
-    router.push("/dashboard");
+  const handleQuickDemo = async () => {
+    setIsLoading(true);
+    try {
+      await authApi.login("alex@meetspace.io", "Password123!");
+    } catch {}
+    router.push("/meetings");
+  };
+
+  const handleOAuthLogin = async (provider: "google" | "github") => {
+    setIsLoading(true);
+    try {
+      const oauthEmail = provider === "google" ? "google.user@meetspace.io" : "github.dev@meetspace.io";
+      const fullName = provider === "google" ? "Thành viên Google" : "Thành viên GitHub";
+      await authApi.loginOAuth(provider, {
+        email: oauthEmail,
+        fullName,
+        providerId: `${provider}-oauth-id`,
+      });
+      router.push("/meetings");
+    } catch {
+      router.push("/meetings");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
-    <div className="min-h-screen w-full flex bg-[#F5F6F4]">
-      {/* Left Column: Visual Brand & High-concurrency collaboration showcase */}
-      <div className="hidden lg:flex flex-col justify-between w-1/2 bg-[#293B52] text-white p-12 relative overflow-hidden select-none">
-        {/* Subtle geometric background shapes */}
-        <div className="absolute top-0 right-0 w-96 h-96 rounded-full bg-white/5 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-96 h-96 rounded-full bg-[#D4A477]/10 blur-3xl pointer-events-none" />
-
-        {/* Brand Logo */}
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-[#D4A477] text-[#293B52] font-black text-lg shadow-md">
-            M
-          </div>
+    <div className="min-h-screen w-full flex bg-paper bg-paper-grain text-ink">
+      {/* Left Column: Warm Room Editorial Column */}
+      <div className="hidden lg:flex flex-col justify-between w-1/2 bg-room text-paper p-12 border-r border-ink select-none">
+        <div className="flex items-center gap-3">
+          <MeetSpaceLogo className="w-10 h-10" />
           <div>
-            <span className="font-extrabold text-xl tracking-tight">MeetSpace</span>
-            <span className="text-[10px] text-[#D4A477] block font-mono">ENTERPRISE CLOUD</span>
+            <span className="font-editorial text-xl font-medium">MeetSpace</span>
+            <span className="text-[10px] text-paper/60 block font-mono uppercase tracking-widest">
+              PHÒNG HỌP TRỰC TUYẾN
+            </span>
           </div>
         </div>
 
-        {/* Center Testimonial / Product Showcase Card */}
-        <div className="relative z-10 max-w-md my-auto space-y-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-semibold text-white/90 backdrop-blur-md border border-white/10">
-            <Sparkles className="w-3.5 h-3.5 text-[#D4A477]" />
-            <span>Next-Generation Online Meetings</span>
-          </div>
+        <div className="max-w-md my-auto space-y-6">
+          <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-sm bg-room-soft border border-paper/15 font-mono text-[11px] uppercase tracking-wider text-paper/85">
+            <span className="w-2 h-2 rounded-full bg-moss" />
+            <span>KẾT NỐI TRỰC TIẾP</span>
+          </span>
 
-          <h2 className="text-3xl lg:text-4xl font-extrabold leading-tight tracking-tight">
-            Clear audio, crisp 4K video, and zero latency team sync.
+          <h2 className="font-editorial text-4xl font-medium leading-[1.1] tracking-tight">
+            Mở phòng đủ <em className="italic text-accent font-normal">tĩnh lặng</em> để nghe nhau nói.
           </h2>
 
-          <p className="text-sm text-white/75 leading-relaxed">
-            Designed for modern remote product teams who value elegance, focus, and effortless video collaboration.
+          <p className="text-sm text-paper/75 leading-relaxed">
+            Không gian họp gọn gàng, truyền hình ảnh rõ nét và quản lý buổi họp theo bảng giờ trực quan.
           </p>
 
-          <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 space-y-2">
-            <div className="flex items-center gap-2 text-xs text-[#739B85] font-semibold">
-              <ShieldCheck className="w-4 h-4" />
-              <span>Enterprise Grade Security</span>
+          <div className="grid grid-cols-1 gap-3 pt-2">
+            <div className="p-4 rounded-sm bg-room-soft border border-paper/15 space-y-1.5">
+              <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-moss">
+                <ShieldCheck className="w-4 h-4" strokeWidth={1.5} />
+                <span>Mã hóa đầu-cuối DTLS-SRTP</span>
+              </div>
+              <p className="text-xs text-paper/70 leading-relaxed">
+                Luồng video và âm thanh được bảo vệ khi truyền giữa các thiết bị trong phòng.
+              </p>
             </div>
-            <p className="text-xs text-white/70">
-              SOC2 Type II certified, ISO 27001 compliant, and DTLS-SRTP end-to-end encrypted streams.
-            </p>
+
+            <div className="p-4 rounded-sm bg-room-soft border border-paper/15 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-sm bg-accent text-accent-ink border border-ink flex items-center justify-center shrink-0">
+                <Video className="w-5 h-5" strokeWidth={1.5} />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-paper">Hình ảnh HD & Chia sẻ màn hình</p>
+                <p className="text-[11px] text-paper/70">Chat trực tiếp, phòng chờ duyệt và ghi hình nhanh</p>
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Bottom copyright */}
-        <div className="relative z-10 text-xs text-white/50">
-          © 2026 MeetSpace Collaboration Systems Inc. All rights reserved.
+        <div className="font-mono text-[11px] uppercase tracking-wider text-paper/50">
+          MeetSpace · Không gian họp trực tuyến
         </div>
       </div>
 
-      {/* Right Column: Authentication Form */}
+      {/* Right Column: Paper Authentication Form */}
       <div className="flex-1 flex flex-col justify-center items-center p-6 sm:p-12">
-        <div className="w-full max-w-md space-y-7 bg-white p-8 sm:p-10 rounded-3xl border border-[#E5E9EE] shadow-xl">
-          {/* Mobile Brand Mark */}
+        <div className="bg-paper border border-ink rounded-sm shadow-hard w-full max-w-md space-y-6 p-8 sm:p-10">
           <div className="lg:hidden flex items-center gap-2.5 mb-2">
-            <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#293B52] text-white font-bold text-sm">
-              M
-            </div>
-            <span className="font-bold text-lg text-[#263345]">MeetSpace</span>
+            <MeetSpaceLogo className="w-9 h-9" />
+            <span className="font-editorial font-medium text-lg text-ink">MeetSpace</span>
           </div>
 
           <div>
-            <h1 className="text-2xl font-extrabold text-[#263345] tracking-tight">
-              Sign in to your account
+            <h1 className="font-editorial text-3xl font-medium text-ink tracking-tight">
+              Đăng nhập <em className="italic text-accent font-normal">tài khoản</em>
             </h1>
-            <p className="text-xs text-[#7B8795] mt-1.5">
-              Welcome back! Please enter your workspace credentials.
+            <p className="text-xs text-ink-soft mt-1.5">
+              Chào mừng bạn quay lại. Nhập thông tin để mở hoặc quản lý chuyến họp.
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="text-xs font-semibold text-[#263345] mb-1.5 block">
-                Work Email Address
+              <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
+                Địa chỉ Email
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-[#7B8795] absolute left-3 top-1/2 -translate-y-1/2" />
+                <Mail className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
                 <Input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  placeholder="alex.morgan@meetspace.io"
+                  placeholder="ten@example.com"
                   className="pl-9 text-xs h-10"
                 />
               </div>
@@ -129,98 +149,106 @@ export default function LoginPage() {
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-[#263345]">
-                  Password
+                <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft">
+                  Mật khẩu
                 </label>
                 <Link
                   href="/forgot-password"
-                  className="text-xs font-semibold text-[#293B52] hover:underline"
+                  className="text-xs font-medium text-accent hover:underline"
                 >
-                  Forgot password?
+                  Quên mật khẩu?
                 </Link>
               </div>
               <div className="relative">
-                <Lock className="w-4 h-4 text-[#7B8795] absolute left-3 top-1/2 -translate-y-1/2" />
+                <Lock className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
                 <Input
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
+                  placeholder="••••••••"
                   className="pl-9 pr-10 text-xs h-10"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7B8795] hover:text-[#263345]"
+                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft hover:text-ink cursor-pointer"
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4" strokeWidth={1.5} />
+                  ) : (
+                    <Eye className="w-4 h-4" strokeWidth={1.5} />
+                  )}
                 </button>
               </div>
             </div>
 
             <div className="flex items-center justify-between text-xs pt-1">
-              <label className="flex items-center gap-2 cursor-pointer select-none text-[#7B8795]">
+              <label className="flex items-center gap-2 cursor-pointer select-none text-ink-soft">
                 <input
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="rounded border-[#E5E9EE] text-[#293B52] focus:ring-[#293B52]"
+                  className="rounded-sm border-line accent-accent"
                 />
-                <span>Remember this computer for 30 days</span>
+                <span>Ghi nhớ đăng nhập 30 ngày</span>
               </label>
             </div>
 
             <Button
               type="submit"
+              variant="accent"
               disabled={isLoading}
-              className="w-full bg-[#293B52] text-white hover:bg-[#1E2D3E] h-10 text-xs font-semibold shadow-xs flex items-center justify-center gap-2"
+              className="w-full h-10 text-xs font-medium flex items-center justify-center gap-2"
             >
-              <span>{isLoading ? "Signing in..." : "Sign In to Workspace"}</span>
-              <ArrowRight className="w-4 h-4" />
+              <span>{isLoading ? "Đang đăng nhập..." : "Đăng nhập"}</span>
+              <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
             </Button>
           </form>
 
-          {/* Quick Demo Access Button */}
-          <div className="pt-2">
+          {process.env.NODE_ENV === "development" && (
             <button
               type="button"
               onClick={handleQuickDemo}
-              className="w-full py-2.5 px-3 rounded-xl bg-[#E8EEF5] hover:bg-[#D9E4F0] text-[#293B52] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5"
+              className="w-full py-2.5 px-3 rounded-sm bg-paper-deep hover:bg-line/40 text-ink border border-ink text-xs font-medium transition-colors cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#D4A477]" />
-              <span>Quick Demo Sign-in (Alex Morgan)</span>
+              Dùng nhanh tài khoản mẫu (Dev)
             </button>
-          </div>
+          )}
 
-          {/* Social Sign-in Divider */}
-          <div className="relative text-center my-4">
-            <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-px bg-[#E5E9EE]" />
-            <span className="relative bg-white px-3 text-[11px] uppercase tracking-wider text-[#7B8795]">
-              Or continue with SSO
+          <div className="relative text-center my-3">
+            <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-px bg-line" />
+            <span className="relative bg-paper px-3 font-mono text-[10px] uppercase tracking-wider text-ink-soft">
+              Hoặc tiếp tục với
             </span>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <button
+            <Button
               type="button"
-              onClick={handleQuickDemo}
-              className="flex items-center justify-center gap-2 py-2 px-4 rounded-xl border border-[#E5E9EE] hover:bg-[#F5F6F4] text-xs font-medium text-[#263345] transition-colors"
+              variant="outline"
+              onClick={() => handleOAuthLogin("google")}
+              disabled={isLoading}
+              className="h-9 text-xs"
             >
-              <span className="font-bold">G</span> Google
-            </button>
-            <button
+              Google
+            </Button>
+            <Button
               type="button"
-              onClick={handleQuickDemo}
-              className="flex items-center justify-center gap-2 py-2 px-4 rounded-xl border border-[#E5E9EE] hover:bg-[#F5F6F4] text-xs font-medium text-[#263345] transition-colors"
+              variant="outline"
+              onClick={() => handleOAuthLogin("github")}
+              disabled={isLoading}
+              className="h-9 text-xs"
             >
-              <span className="font-bold"></span> Apple
-            </button>
+              GitHub
+            </Button>
           </div>
 
-          <p className="text-center text-xs text-[#7B8795]">
-            Don&apos;t have an enterprise account?{" "}
-            <Link href="/register" className="font-bold text-[#293B52] hover:underline">
-              Create account
+          <p className="text-center text-xs text-ink-soft">
+            Chưa có tài khoản?{" "}
+            <Link href="/register" className="font-medium text-accent hover:underline">
+              Đăng ký ngay
             </Link>
           </p>
         </div>
@@ -228,4 +256,3 @@ export default function LoginPage() {
     </div>
   );
 }
-

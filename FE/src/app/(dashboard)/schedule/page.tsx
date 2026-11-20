@@ -2,13 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
-  Calendar as CalendarIcon,
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-  Users,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -20,8 +14,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { allMeetings } from "@/data/mock-data";
 import { meetingApi, ApiMeeting } from "@/lib/api";
+import { Meeting } from "@/types";
 import { useLanguage } from "@/lib/i18n";
 
 export default function SchedulePage() {
@@ -29,18 +23,16 @@ export default function SchedulePage() {
   const [viewMode, setViewMode] = React.useState<"month" | "week" | "day">("month");
   const [scheduleDialogOpen, setScheduleDialogOpen] = React.useState(false);
 
-  // Form states
   const [title, setTitle] = React.useState("");
   const [description, setDescription] = React.useState("");
-  const [date, setDate] = React.useState("2026-11-05");
+  const [date, setDate] = React.useState("2026-11-19");
   const [startTime, setStartTime] = React.useState("10:00");
   const [endTime, setEndTime] = React.useState("11:00");
-  const [participantsInput, setParticipantsInput] = React.useState("sarah@meetspace.io, jordan@meetspace.io");
+  const [participantsInput, setParticipantsInput] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [visibility, setVisibility] = React.useState<"public" | "team" | "private">("team");
-  const [scheduledList, setScheduledList] = React.useState(allMeetings);
+  const [scheduledList, setScheduledList] = React.useState<Meeting[]>([]);
 
-  // Fetch real meetings from MongoDB on load
   React.useEffect(() => {
     meetingApi
       .getMeetings({ size: 50 })
@@ -53,25 +45,28 @@ export default function SchedulePage() {
             description: m.description || "",
             host: {
               id: m.host?.id || "user-current",
-              name: m.host?.fullName || "Alex Rivera",
-              email: m.host?.email || "alex@meetspace.io",
+              name: m.host?.fullName || "Minh Anh",
+              email: m.host?.email || "",
             },
             startTime: m.startedAt
               ? new Date(m.startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
               : m.scheduledStartAt
               ? new Date(m.scheduledStartAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-              : "10:00 AM",
+              : "10:00",
             endTime: m.scheduledEndAt
               ? new Date(m.scheduledEndAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-              : "11:00 AM",
-            duration: m.meetingType === "INSTANT" ? "Live" : "1 hr",
-            status: (m.status === "LIVE" ? "in_progress" : m.status === "ENDED" ? "completed" : "upcoming") as "upcoming" | "in_progress" | "completed",
-            meetingLink: `https://meetspace.io/meeting/${m.meetingCode}`,
+              : "11:00",
+            duration: m.meetingType === "INSTANT" ? (isVietnamese ? "Trực tiếp" : "Live") : "60 phút",
+            status: (m.status === "LIVE" ? "in_progress" : m.status === "ENDED" ? "completed" : "upcoming") as
+              | "upcoming"
+              | "in_progress"
+              | "completed",
+            meetingLink: `/meeting/${m.meetingCode}`,
             participants: [
               {
                 id: "u1",
-                name: m.host?.fullName || "Alex Rivera",
-                email: m.host?.email || "alex@meetspace.io",
+                name: m.host?.fullName || "Minh Anh",
+                email: m.host?.email || "",
                 role: "Host" as const,
                 isMuted: false,
                 isCameraOff: false,
@@ -82,7 +77,7 @@ export default function SchedulePage() {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [isVietnamese]);
 
   const handleCreateScheduledMeeting = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -111,19 +106,19 @@ export default function SchedulePage() {
         description: created.description,
         host: {
           id: created.host?.id || "user-current",
-          name: created.host?.fullName || "Alex Rivera",
-          email: created.host?.email || "alex@meetspace.io",
+          name: created.host?.fullName || "Bạn",
+          email: created.host?.email || "",
         },
-        startTime: `${startTime}`,
-        endTime: `${endTime}`,
-        duration: "1 hr",
+        startTime,
+        endTime,
+        duration: "60 phút",
         status: "upcoming" as const,
-        meetingLink: `https://meetspace.io/meeting/${created.meetingCode}`,
+        meetingLink: `/meeting/${created.meetingCode}`,
         participants: [
           {
             id: "u1",
-            name: created.host?.fullName || "Alex Rivera",
-            email: created.host?.email || "alex@meetspace.io",
+            name: created.host?.fullName || "Bạn",
+            email: created.host?.email || "",
             role: "Host" as const,
             isMuted: false,
             isCameraOff: false,
@@ -132,28 +127,24 @@ export default function SchedulePage() {
       };
 
       setScheduledList((prev) => [newMeeting, ...prev]);
-    } catch (err) {
-      console.warn("Backend error, falling back locally:", err);
+    } catch {
+      const code = `msp-${Math.floor(100 + Math.random() * 900)}`;
       const fallbackMeeting = {
         id: `scheduled-${Date.now()}`,
-        roomId: `meet-${Math.floor(100 + Math.random() * 900)}`,
+        roomId: code,
         title,
         description,
-        host: {
-          id: "user-current",
-          name: "Alex Rivera",
-          email: "alex@meetspace.io",
-        },
-        startTime: `${startTime}`,
-        endTime: `${endTime}`,
-        duration: "1 hr",
+        host: { id: "user-current", name: "Bạn", email: "" },
+        startTime,
+        endTime,
+        duration: "60 phút",
         status: "upcoming" as const,
-        meetingLink: `https://meetspace.io/m/meet-${Math.floor(100 + Math.random() * 900)}`,
+        meetingLink: `/meeting/${code}`,
         participants: [
           {
             id: "u1",
-            name: "Alex Rivera",
-            email: "alex@meetspace.io",
+            name: "Bạn",
+            email: "",
             role: "Host" as const,
             isMuted: false,
             isCameraOff: false,
@@ -168,141 +159,128 @@ export default function SchedulePage() {
     }
   };
 
-  // Generate calendar days for November 2026
   const daysInMonth = Array.from({ length: 30 }, (_, i) => i + 1);
+  const weekDays = isVietnamese
+    ? ["CN", "T2", "T3", "T4", "T5", "T6", "T7"]
+    : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
   return (
-    <div className="px-4 md:px-8 py-6 max-w-7xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="px-4 md:px-8 py-7 max-w-7xl mx-auto space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-line">
         <div>
-          <h1 className="text-2xl font-bold text-[#263345] tracking-tight">
+          <span className="font-mono text-[11px] uppercase tracking-widest text-ink-soft block mb-1.5">
+            {isVietnamese ? "LỊCH KHỞI HÀNH THÁNG" : "MONTHLY TIMETABLE"}
+          </span>
+          <h1 className="font-editorial text-[clamp(2rem,4vw,3.25rem)] font-medium text-ink leading-[1.1] tracking-tight">
             {t.schedulePageTitle}
           </h1>
-          <p className="text-xs sm:text-sm text-[#7B8795] mt-1">
-            {t.schedulePageSubtitle}
-          </p>
+          <p className="text-xs sm:text-sm text-ink-soft mt-1">{t.schedulePageSubtitle}</p>
         </div>
 
         <Button
+          variant="accent"
           onClick={() => setScheduleDialogOpen(true)}
-          className="bg-[#293B52] text-white hover:bg-[#1E2D3E] flex items-center gap-1.5 self-start sm:self-auto"
+          className="flex items-center gap-1.5 text-xs self-start sm:self-end"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-4 h-4" strokeWidth={1.5} />
           <span>{t.scheduleForLater}</span>
         </Button>
       </div>
 
-      {/* Main Grid: Calendar on Left (8 cols) & Today's Schedule on Right (4 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Calendar View */}
-        <div className="lg:col-span-8 bg-white rounded-2xl border border-[#E5E9EE] p-5 shadow-2xs space-y-5">
-          {/* Calendar Header Controls */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E5E9EE]">
+        <div className="bg-paper border border-ink rounded-sm shadow-hard lg:col-span-8 p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-line">
             <div className="flex items-center gap-3">
-              <h2 className="text-base sm:text-lg font-bold text-[#263345]">
-                November 2026
+              <h2 className="font-editorial text-xl font-medium text-ink">
+                {isVietnamese ? "Tháng 11, 2026" : "November 2026"}
               </h2>
-              <div className="flex items-center gap-1 bg-[#EDF1F5] p-0.5 rounded-lg">
-                <button className="p-1 rounded text-[#7B8795] hover:text-[#263345] hover:bg-white transition-all">
-                  <ChevronLeft className="w-4 h-4" />
+              <div className="bg-paper-deep border border-line flex items-center gap-1 p-0.5 rounded-sm">
+                <button
+                  type="button"
+                  aria-label="Tháng trước"
+                  className="p-1.5 rounded-sm text-ink-soft hover:text-ink hover:bg-paper transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
                 </button>
-                <button className="p-1 rounded text-[#7B8795] hover:text-[#263345] hover:bg-white transition-all">
-                  <ChevronRight className="w-4 h-4" />
+                <button
+                  type="button"
+                  aria-label="Tháng sau"
+                  className="p-1.5 rounded-sm text-ink-soft hover:text-ink hover:bg-paper transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
                 </button>
               </div>
             </div>
 
-            {/* Month / Week / Day Toggle */}
-            <div className="flex p-1 bg-[#EDF1F5] rounded-xl self-start sm:self-auto">
-              <button
-                onClick={() => setViewMode("month")}
-                className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all ${
-                  viewMode === "month"
-                    ? "bg-white text-[#293B52] shadow-xs"
-                    : "text-[#7B8795] hover:text-[#263345]"
-                }`}
-              >
-                Month
-              </button>
-              <button
-                onClick={() => setViewMode("week")}
-                className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all ${
-                  viewMode === "week"
-                    ? "bg-white text-[#293B52] shadow-xs"
-                    : "text-[#7B8795] hover:text-[#263345]"
-                }`}
-              >
-                Week
-              </button>
-              <button
-                onClick={() => setViewMode("day")}
-                className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all ${
-                  viewMode === "day"
-                    ? "bg-white text-[#293B52] shadow-xs"
-                    : "text-[#7B8795] hover:text-[#263345]"
-                }`}
-              >
-                Day
-              </button>
+            <div className="bg-paper-deep border border-line flex p-1 rounded-sm self-start sm:self-auto">
+              {[
+                { id: "month" as const, label: isVietnamese ? "Tháng" : "Month" },
+                { id: "week" as const, label: isVietnamese ? "Tuần" : "Week" },
+                { id: "day" as const, label: isVietnamese ? "Ngày" : "Day" },
+              ].map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() => setViewMode(mode.id)}
+                  className={`px-3 py-1 text-xs font-medium rounded-sm transition-colors cursor-pointer ${
+                    viewMode === mode.id
+                      ? "bg-accent text-accent-ink border border-ink"
+                      : "text-ink-soft hover:text-ink"
+                  }`}
+                >
+                  {mode.label}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Month Day Headers */}
-          <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-[#7B8795] pb-2">
-            <div>Sun</div>
-            <div>Mon</div>
-            <div>Tue</div>
-            <div>Wed</div>
-            <div>Thu</div>
-            <div>Fri</div>
-            <div>Sat</div>
+          <div className="grid grid-cols-7 gap-1 text-center font-mono text-[11px] uppercase tracking-wider text-ink-soft pb-1">
+            {weekDays.map((d) => (
+              <div key={d}>{d}</div>
+            ))}
           </div>
 
-          {/* Month Grid Cells */}
-          <div className="grid grid-cols-7 gap-1.5">
+          <div className="grid grid-cols-7 gap-2">
             {daysInMonth.map((day) => {
-              const isToday = day === 5;
-              const hasMeeting = day === 5 || day === 9 || day === 12 || day === 18;
+              const isToday = day === 19;
+              const hasMeeting = day === 19 || day === 9 || day === 12 || day === 24;
 
               return (
                 <div
                   key={day}
-                  className={`min-h-[72px] sm:min-h-[88px] p-2 rounded-xl border transition-all text-xs flex flex-col justify-between ${
+                  className={`min-h-[76px] sm:min-h-[88px] p-2 rounded-sm border transition-colors text-xs flex flex-col justify-between ${
                     isToday
-                      ? "bg-[#E8EEF5]/50 border-[#293B52] shadow-2xs"
-                      : "bg-[#F5F6F4]/50 border-transparent hover:border-[#E5E9EE] hover:bg-white"
+                      ? "bg-accent/10 border-accent shadow-hard-sm"
+                      : "bg-paper-deep/40 border-line hover:border-ink"
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <span
-                      className={`font-semibold ${
+                      className={`font-mono text-xs font-medium ${
                         isToday
-                          ? "w-6 h-6 rounded-full bg-[#293B52] text-white flex items-center justify-center text-xs"
-                          : "text-[#263345]"
+                          ? "w-6 h-6 rounded-sm bg-accent text-accent-ink border border-ink flex items-center justify-center"
+                          : "text-ink"
                       }`}
                     >
                       {day}
                     </span>
-                    {hasMeeting && !isToday && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#D4A477]" />
-                    )}
+                    {hasMeeting && !isToday && <span className="w-2 h-2 rounded-full bg-accent" />}
                   </div>
 
                   {isToday && (
                     <div className="mt-1 space-y-1">
-                      <div className="px-1.5 py-0.5 rounded bg-[#293B52] text-white text-[10px] truncate font-medium">
-                        10:00 Q4 Review
+                      <div className="px-1.5 py-0.5 rounded-sm bg-accent text-accent-ink text-[10px] truncate font-mono">
+                        10:00 {isVietnamese ? "Họp nhóm" : "Sync"}
                       </div>
-                      <div className="px-1.5 py-0.5 rounded bg-[#EDF1F5] text-[#293B52] text-[10px] truncate font-medium hidden sm:block">
-                        11:45 Infra Sync
+                      <div className="px-1.5 py-0.5 rounded-sm bg-paper text-ink border border-line text-[10px] truncate font-mono hidden sm:block">
+                        14:30 {isVietnamese ? "Rà soát" : "Review"}
                       </div>
                     </div>
                   )}
 
                   {day === 12 && (
-                    <div className="mt-1 px-1.5 py-0.5 rounded bg-[#EBF2EE] text-[#4A725D] text-[10px] truncate font-medium">
-                      2:00 PM Demo
+                    <div className="mt-1 px-1.5 py-0.5 rounded-sm bg-paper-deep text-ink border border-line text-[10px] truncate font-mono">
+                      14:00 Demo
                     </div>
                   )}
                 </div>
@@ -311,109 +289,114 @@ export default function SchedulePage() {
           </div>
         </div>
 
-        {/* Right Side: Today's Timeline Schedule */}
         <div className="lg:col-span-4 space-y-5">
-          <div className="bg-white rounded-2xl border border-[#E5E9EE] p-5 shadow-2xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E5E9EE]">
+          <div className="bg-paper border border-ink rounded-sm shadow-hard p-5 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-line">
               <div>
-                <h3 className="text-sm font-bold text-[#263345]">Today&apos;s Schedule</h3>
-                <p className="text-xs text-[#7B8795]">Thursday, Nov 5, 2026</p>
+                <h3 className="font-editorial text-lg font-medium text-ink">
+                  {isVietnamese ? "Lịch hôm nay" : "Today's Schedule"}
+                </h3>
+                <p className="font-mono text-[11px] text-ink-soft">19/11/2026</p>
               </div>
-              <Badge variant="secondary" className="text-xs">
-                3 Events
+              <Badge variant="accent" className="text-[10px]">
+                {scheduledList.slice(0, 3).length} {isVietnamese ? "Chuyến" : "Events"}
               </Badge>
             </div>
 
-            <div className="space-y-3.5">
-              {scheduledList.slice(0, 3).map((item, idx) => (
-                <div
-                  key={idx}
-                  className="p-3.5 rounded-xl border border-[#E5E9EE] bg-[#F5F6F4]/40 hover:bg-[#E8EEF5]/40 transition-colors group"
-                >
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-xs font-bold text-[#293B52]">
-                      {item.startTime}
-                    </span>
-                    {item.status === "in_progress" ? (
-                      <Badge variant="live" className="text-[10px] py-0">
-                        Live
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="text-[10px] py-0 text-[#7B8795]">
-                        {item.duration || "45m"}
-                      </Badge>
-                    )}
-                  </div>
-
-                  <h4 className="text-xs font-bold text-[#263345] group-hover:text-[#293B52] transition-colors leading-snug">
-                    {item.title}
-                  </h4>
-
-                  <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-[#E5E9EE] text-[11px] text-[#7B8795]">
-                    <span className="flex items-center gap-1 font-mono">
-                      <Users className="w-3 h-3" />
-                      {item.participants.length} invited
-                    </span>
-
-                    <Link href={`/meeting/${item.roomId}`}>
-                      <span className="font-semibold text-[#293B52] hover:underline">
-                        Join Call →
+            <div className="space-y-3">
+              {scheduledList.length === 0 ? (
+                <p className="text-xs text-ink-soft py-4 text-center">
+                  {isVietnamese ? "Chưa có lịch hẹn nào." : "No scheduled trips yet."}
+                </p>
+              ) : (
+                scheduledList.slice(0, 3).map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="p-4 rounded-sm border border-line bg-paper-deep/45 hover:border-ink transition-colors group"
+                  >
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="font-mono text-xs font-medium text-accent">
+                        {item.startTime}
                       </span>
-                    </Link>
+                      {item.status === "in_progress" ? (
+                        <Badge variant="live" className="text-[10px]">
+                          Live
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-[10px]">
+                          {item.duration || "45m"}
+                        </Badge>
+                      )}
+                    </div>
+
+                    <h4 className="font-editorial text-base font-medium text-ink group-hover:text-accent transition-colors leading-snug">
+                      {item.title}
+                    </h4>
+
+                    <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-line font-mono text-[11px] text-ink-soft">
+                      <span className="flex items-center gap-1">
+                        <Users className="w-3 h-3" strokeWidth={1.5} />
+                        {item.participants.length} {isVietnamese ? "người" : "invited"}
+                      </span>
+
+                      <Link href={`/meeting/${item.roomId}`}>
+                        <span className="font-medium text-accent hover:underline">
+                          {isVietnamese ? "Lên tàu →" : "Board →"}
+                        </span>
+                      </Link>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Schedule Meeting Dialog */}
       <Dialog open={scheduleDialogOpen} onOpenChange={setScheduleDialogOpen}>
-        <DialogContent className="sm:max-w-[520px] p-6 border-[#E5E9EE]">
+        <DialogContent className="sm:max-w-[520px] p-6">
           <form onSubmit={handleCreateScheduledMeeting}>
             <DialogHeader>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="p-2 rounded-xl bg-[#E8EEF5] text-[#293B52]">
-                  <CalendarIcon className="w-5 h-5" />
-                </span>
-                <DialogTitle className="text-xl">Schedule a Meeting</DialogTitle>
-              </div>
+              <DialogTitle className="font-editorial text-2xl font-medium">
+                {isVietnamese ? "Đặt lịch chuyến họp mới" : "Schedule a Meeting"}
+              </DialogTitle>
               <DialogDescription>
-                Set up a future session with automatic calendar invites and notifications.
+                {isVietnamese
+                  ? "Tạo lịch hẹn trước và chia sẻ mã phòng tới các thành viên."
+                  : "Set up a future session and share the room code with participants."}
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 py-4">
               <div>
-                <label className="text-xs font-semibold text-[#263345] mb-1.5 block">
-                  Meeting Title
+                <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
+                  {isVietnamese ? "Tiêu đề cuộc họp" : "Meeting Title"}
                 </label>
                 <Input
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Sprint 43 Planning & Backlog Grooming"
+                  placeholder={isVietnamese ? "Ví dụ: Rà soát thiết kế" : "e.g. Project Sync"}
                   required
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-[#263345] mb-1.5 block">
-                  Description / Agenda
+                <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
+                  {isVietnamese ? "Nội dung / Ghi chú" : "Description / Agenda"}
                 </label>
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Outline topics and goals..."
+                  placeholder={isVietnamese ? "Ghi chú nhanh chủ đề..." : "Outline topics..."}
                   rows={2}
-                  className="w-full rounded-lg border border-[#E5E9EE] bg-white p-2.5 text-xs text-[#263345] focus:outline-none focus:border-[#293B52]"
+                  className="w-full rounded-sm border border-line bg-paper p-3 text-xs text-ink focus:outline-none focus:border-ink"
                 />
               </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-[#263345] mb-1 block">
-                    Date
+                  <label className="font-mono text-[10px] uppercase tracking-wider text-ink-soft mb-1 block">
+                    {isVietnamese ? "Ngày" : "Date"}
                   </label>
                   <Input
                     type="date"
@@ -423,8 +406,8 @@ export default function SchedulePage() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-[#263345] mb-1 block">
-                    Start Time
+                  <label className="font-mono text-[10px] uppercase tracking-wider text-ink-soft mb-1 block">
+                    {isVietnamese ? "Bắt đầu" : "Start"}
                   </label>
                   <Input
                     type="time"
@@ -434,8 +417,8 @@ export default function SchedulePage() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-[#263345] mb-1 block">
-                    End Time
+                  <label className="font-mono text-[10px] uppercase tracking-wider text-ink-soft mb-1 block">
+                    {isVietnamese ? "Kết thúc" : "End"}
                   </label>
                   <Input
                     type="time"
@@ -447,60 +430,53 @@ export default function SchedulePage() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-[#263345] mb-1 block">
-                  Invite Participants (comma separated)
+                <label className="font-mono text-[10px] uppercase tracking-wider text-ink-soft mb-1 block">
+                  {isVietnamese ? "Email người tham gia (cách nhau bởi dấu phẩy)" : "Invite Emails"}
                 </label>
                 <Input
                   value={participantsInput}
                   onChange={(e) => setParticipantsInput(e.target.value)}
-                  placeholder="sarah.c@meetspace.io, marcus.b@..."
+                  placeholder="minh@example.com, lan@example.com"
                   className="text-xs font-mono"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-[#263345] mb-1 block">
-                    Passcode (Optional)
+                  <label className="font-mono text-[10px] uppercase tracking-wider text-ink-soft mb-1 block">
+                    {isVietnamese ? "Mật khẩu phòng (Tùy chọn)" : "Passcode (Optional)"}
                   </label>
                   <Input
                     type="text"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="e.g. 559-102"
+                    placeholder="Ví dụ: 559-102"
                     className="text-xs font-mono"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-[#263345] mb-1 block">
-                    Visibility
+                  <label className="font-mono text-[10px] uppercase tracking-wider text-ink-soft mb-1 block">
+                    {isVietnamese ? "Quyền truy cập" : "Visibility"}
                   </label>
                   <select
                     value={visibility}
                     onChange={(e) => setVisibility(e.target.value as "public" | "team" | "private")}
-                    className="h-9 w-full rounded-lg border border-[#E5E9EE] bg-white px-2.5 text-xs text-[#263345] focus:outline-none focus:border-[#293B52]"
+                    className="h-10 w-full rounded-sm border border-line bg-paper px-3 text-xs text-ink focus:outline-none focus:border-ink"
                   >
-                    <option value="team">Team Visible</option>
-                    <option value="private">Private (Invite Only)</option>
-                    <option value="public">Open Link</option>
+                    <option value="team">{isVietnamese ? "Thành viên nhóm" : "Group Visible"}</option>
+                    <option value="private">{isVietnamese ? "Riêng tư" : "Private"}</option>
+                    <option value="public">{isVietnamese ? "Công khai qua liên kết" : "Open Link"}</option>
                   </select>
                 </div>
               </div>
             </div>
 
-            <DialogFooter className="gap-2 sm:gap-0">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setScheduleDialogOpen(false)}
-              >
-                Cancel
+            <DialogFooter className="gap-2 sm:gap-2">
+              <Button type="button" variant="outline" onClick={() => setScheduleDialogOpen(false)}>
+                {t.cancel}
               </Button>
-              <Button
-                type="submit"
-                className="bg-[#293B52] text-white hover:bg-[#1E2D3E]"
-              >
-                Save Schedule
+              <Button type="submit" variant="accent">
+                {isVietnamese ? "Lưu lịch họp" : "Save Schedule"}
               </Button>
             </DialogFooter>
           </form>
@@ -509,4 +485,3 @@ export default function SchedulePage() {
     </div>
   );
 }
-

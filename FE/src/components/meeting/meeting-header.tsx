@@ -3,17 +3,14 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  ShieldCheck,
   LayoutGrid,
   SquareCheck,
   Info,
-  Radio,
   ChevronLeft,
   Globe,
   Check,
-  Wifi,
+  ShieldCheck,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { useLanguage } from "@/lib/i18n";
 import {
   DropdownMenu,
@@ -53,116 +50,119 @@ export function MeetingHeader({
   };
 
   return (
-    <header className="h-14 px-4 bg-[#1B2737] border-b border-white/10 text-white flex items-center justify-between shrink-0 select-none z-20">
-      {/* Left: Back to Dashboard & Meeting info */}
-      <div className="flex items-center gap-3">
+    <header className="h-14 px-4 sm:px-6 bg-room border-b border-paper/15 text-paper flex items-center justify-between shrink-0 select-none z-20">
+      <div className="flex items-center gap-3 min-w-0">
         <Link
-          href="/dashboard"
-          title={isVietnamese ? "Về bảng điều khiển" : "Back to Dashboard"}
-          className="p-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white/80 hover:text-white transition-colors"
+          href="/meetings"
+          title={isVietnamese ? "Về bảng giờ họp" : "Back to Timetable"}
+          className="editorial-focus p-2 rounded-sm bg-room-soft hover:bg-paper/15 text-paper/75 hover:text-paper transition-colors border border-paper/15 shrink-0"
         >
-          <ChevronLeft className="w-5 h-5" />
+          <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
         </Link>
 
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xs sm:text-sm font-bold text-white tracking-tight truncate max-w-[160px] sm:max-w-xs md:max-w-md">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2.5">
+            <h1 className="font-editorial text-sm sm:text-base font-medium text-paper truncate max-w-[160px] sm:max-w-xs md:max-w-md">
               {meetingTitle}
             </h1>
-            <Badge
-              variant="outline"
-              className="hidden sm:inline-flex bg-white/10 text-white/90 border-white/20 text-[10px] font-mono py-0"
-            >
-              {roomId}
-            </Badge>
+            <span className="hidden sm:inline-flex font-mono uppercase tracking-wider text-[10px] px-2 py-0.5 rounded-sm bg-room-soft text-paper/80 border border-paper/15 shrink-0">
+              CHUYẾN {roomId.toUpperCase()}
+            </span>
           </div>
-          <div className="flex items-center gap-2 text-[10px] text-white/60">
-            <span className="flex items-center gap-1 text-[#739B85]">
-              <ShieldCheck className="w-3 h-3" />
-              {isVietnamese ? "Mã hóa đầu-cuối DTLS" : "End-to-End Encrypted"}
+          <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-wider text-paper/60 mt-0.5">
+            <span className="flex items-center gap-1 text-paper/75">
+              <ShieldCheck className="w-3 h-3 text-moss" strokeWidth={1.5} />
+              {isVietnamese ? "Mã hóa DTLS" : "DTLS Encrypted"}
             </span>
 
             {stompConnected && (
-              <span className="hidden md:flex items-center gap-1 text-[#739B85]">
-                <Wifi className="w-3 h-3" />
-                STOMP WS
+              <span className="hidden md:flex items-center gap-1.5 text-paper/75">
+                <span className="w-1.5 h-1.5 rounded-full bg-moss" />
+                {isVietnamese ? "Đang đồng bộ" : "Synced"}
               </span>
             )}
           </div>
         </div>
       </div>
 
-      {/* Center: Live Timer Badge */}
-      <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/40 border border-white/10 text-xs">
-        <Radio className="w-3.5 h-3.5 text-[#D77F7F] animate-pulse" />
-        <span className="font-mono text-white/90">{formatTimer(durationSeconds)}</span>
+      {/* Live Timer Badge */}
+      <div className="hidden md:flex items-center gap-2 px-3 py-1 rounded-sm bg-room-soft border border-paper/15 font-mono text-xs tabular-nums">
+        <span className="w-2 h-2 rounded-full bg-accent" />
+        <span className="text-paper">{formatTimer(durationSeconds)}</span>
       </div>
 
-      {/* Right Controls: Language Switcher, Layout mode, Info toggle */}
+      {/* Right Controls */}
       <div className="flex items-center gap-2">
-        {/* In-Meeting Language Switcher */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
-              className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition-colors"
+              type="button"
+              className="editorial-focus flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-room-soft hover:bg-paper/15 border border-paper/15 text-paper font-mono text-xs uppercase tracking-wider transition-colors cursor-pointer"
               title="Đổi ngôn ngữ / Change Language"
             >
-              <Globe className="w-3.5 h-3.5 text-[#D4A477]" />
+              <Globe className="w-3.5 h-3.5 text-paper/70" strokeWidth={1.5} />
               <span>{language === "vi" ? "VI" : "EN"}</span>
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-36 bg-[#1E2D3E] border border-white/15 text-white p-1 shadow-2xl">
+          <DropdownMenuContent
+            align="end"
+            className="w-36 bg-room border border-paper/20 text-paper p-1 rounded-sm shadow-hard-room"
+          >
             <DropdownMenuItem
               onClick={() => setLanguage("vi")}
-              className="flex items-center justify-between text-xs py-1.5 cursor-pointer font-medium hover:bg-white/10 rounded-lg text-white"
+              className="flex items-center justify-between text-xs py-2 px-2.5 cursor-pointer hover:bg-room-soft rounded-sm text-paper"
             >
-              <span className="flex items-center gap-2">
-                <span>🇻🇳</span>
-                <span>Tiếng Việt</span>
-              </span>
-              {language === "vi" && <Check className="w-3.5 h-3.5 text-[#739B85]" />}
+              <span>Tiếng Việt</span>
+              {language === "vi" && <Check className="w-3.5 h-3.5 text-accent" strokeWidth={1.5} />}
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => setLanguage("en")}
-              className="flex items-center justify-between text-xs py-1.5 cursor-pointer font-medium hover:bg-white/10 rounded-lg text-white"
+              className="flex items-center justify-between text-xs py-2 px-2.5 cursor-pointer hover:bg-room-soft rounded-sm text-paper"
             >
-              <span className="flex items-center gap-2">
-                <span>🇺🇸</span>
-                <span>English</span>
-              </span>
-              {language === "en" && <Check className="w-3.5 h-3.5 text-[#739B85]" />}
+              <span>English</span>
+              {language === "en" && <Check className="w-3.5 h-3.5 text-accent" strokeWidth={1.5} />}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* Layout Toggle */}
         <button
+          type="button"
           onClick={onToggleLayout}
-          title={layoutMode === "gallery" ? (isVietnamese ? "Chuyển sang chế độ người nói" : "Switch to Speaker View") : (isVietnamese ? "Chuyển sang chế độ lưới" : "Switch to Gallery Grid")}
-          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-medium transition-colors"
+          title={
+            layoutMode === "gallery"
+              ? isVietnamese
+                ? "Chuyển sang chế độ người nói"
+                : "Switch to Speaker View"
+              : isVietnamese
+              ? "Chuyển sang chế độ lưới"
+              : "Switch to Gallery Grid"
+          }
+          className="editorial-focus flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-room-soft hover:bg-paper/15 border border-paper/15 text-paper text-xs font-medium transition-colors cursor-pointer"
         >
           {layoutMode === "gallery" ? (
             <>
-              <SquareCheck className="w-4 h-4 text-[#D4A477]" />
+              <SquareCheck className="w-4 h-4 text-paper/75" strokeWidth={1.5} />
               <span className="hidden sm:inline">{t.speakerMode}</span>
             </>
           ) : (
             <>
-              <LayoutGrid className="w-4 h-4 text-[#739B85]" />
+              <LayoutGrid className="w-4 h-4 text-paper/75" strokeWidth={1.5} />
               <span className="hidden sm:inline">{t.galleryMode}</span>
             </>
           )}
         </button>
 
-        {/* Meeting Info Toggle */}
         <button
+          type="button"
           onClick={onToggleInfo}
           title={isVietnamese ? "Thông tin cuộc họp" : "Meeting Information"}
-          className={`p-2 rounded-lg text-white transition-colors ${
-            infoOpen ? "bg-[#293B52] text-white" : "bg-white/10 hover:bg-white/15 text-white/80"
+          className={`editorial-focus p-2 rounded-sm border transition-colors cursor-pointer ${
+            infoOpen
+              ? "bg-accent text-accent-ink border-ink shadow-hard-room"
+              : "bg-room-soft hover:bg-paper/15 text-paper/80 border-paper/15"
           }`}
         >
-          <Info className="w-4 h-4" />
+          <Info className="w-4 h-4" strokeWidth={1.5} />
         </button>
       </div>
     </header>

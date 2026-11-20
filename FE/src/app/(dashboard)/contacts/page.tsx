@@ -2,14 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import {
-  Search,
-  UserPlus,
-  Video,
-  Mail,
-  Building,
-  Check,
-} from "lucide-react";
+import { Search, UserPlus, Video, Mail, Building, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -22,20 +15,40 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { allContacts } from "@/data/mock-data";
 import { Contact } from "@/types";
 import { getInitials } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
+import { userApi, ApiUser } from "@/lib/api";
 
 export default function ContactsPage() {
   const router = useRouter();
   const { t, isVietnamese } = useLanguage();
-  const [contacts] = React.useState<Contact[]>(allContacts);
+  const [contacts, setContacts] = React.useState<Contact[]>([]);
   const [search, setSearch] = React.useState("");
   const [filter, setFilter] = React.useState<"all" | "online" | "in_meeting" | "offline">("all");
   const [inviteModalOpen, setInviteModalOpen] = React.useState(false);
   const [inviteEmail, setInviteEmail] = React.useState("");
   const [invitedSuccess, setInvitedSuccess] = React.useState(false);
+
+  React.useEffect(() => {
+    userApi
+      .searchUsers(search || undefined, 0, 50)
+      .then((res) => {
+        if (res?.content) {
+          const mapped: Contact[] = res.content.map((u: ApiUser) => ({
+            id: u.id,
+            name: u.fullName,
+            email: u.email,
+            avatar: u.avatarUrl,
+            role: u.accountRole || (isVietnamese ? "Thành viên" : "Member"),
+            department: "MeetSpace",
+            status: "online",
+          }));
+          setContacts(mapped);
+        }
+      })
+      .catch(() => setContacts([]));
+  }, [search, isVietnamese]);
 
   const filteredContacts = contacts.filter((c) => {
     const matches =
@@ -64,7 +77,7 @@ export default function ContactsPage() {
     if (!inviteEmail) return;
 
     setInvitedSuccess(true);
-    setTimeout(() => {
+    window.setTimeout(() => {
       setInvitedSuccess(false);
       setInviteModalOpen(false);
       setInviteEmail("");
@@ -72,109 +85,84 @@ export default function ContactsPage() {
   };
 
   return (
-    <div className="px-4 md:px-8 py-6 max-w-7xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="px-4 md:px-8 py-7 max-w-7xl mx-auto space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-line">
         <div>
-          <h1 className="text-2xl font-bold text-[#263345] tracking-tight">
+          <span className="font-mono text-[11px] uppercase tracking-widest text-ink-soft block mb-1.5">
+            {isVietnamese ? "DANH BẠ HÀNH KHÁCH" : "TEAM DIRECTORY"}
+          </span>
+          <h1 className="font-editorial text-[clamp(2rem,4vw,3.25rem)] font-medium text-ink leading-[1.1] tracking-tight">
             {t.contactsTitle}
           </h1>
-          <p className="text-xs sm:text-sm text-[#7B8795] mt-1">
-            {t.contactsSubtitle}
-          </p>
+          <p className="text-xs sm:text-sm text-ink-soft mt-1">{t.contactsSubtitle}</p>
         </div>
 
         <Button
+          variant="accent"
           onClick={() => setInviteModalOpen(true)}
-          className="bg-[#293B52] text-white hover:bg-[#1E2D3E] flex items-center gap-1.5 self-start sm:self-auto"
+          className="flex items-center gap-1.5 text-xs self-start sm:self-end"
         >
-          <UserPlus className="w-4 h-4" />
+          <UserPlus className="w-4 h-4" strokeWidth={1.5} />
           <span>{t.inviteColleague}</span>
         </Button>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="bg-white rounded-2xl p-4 border border-[#E5E9EE] flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 shadow-2xs">
+      <div className="bg-paper border border-ink rounded-sm shadow-hard-sm p-3.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-[#7B8795] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t.searchContactsPlaceholder}
-            className="pl-9 bg-[#F5F6F4] border-transparent focus:border-[#293B52] focus:bg-white text-xs h-9"
+            className="pl-9 bg-paper-deep/45 text-xs h-9"
           />
         </div>
 
-        {/* Filter Pills */}
-        <div className="flex p-1 bg-[#EDF1F5] rounded-xl self-start md:self-auto">
-          <button
-            onClick={() => setFilter("all")}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-              filter === "all"
-                ? "bg-white text-[#263345] shadow-xs"
-                : "text-[#7B8795] hover:text-[#263345]"
-            }`}
-          >
-            {t.filterAll} ({contacts.length})
-          </button>
-          <button
-            onClick={() => setFilter("online")}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-              filter === "online"
-                ? "bg-white text-[#263345] shadow-xs"
-                : "text-[#7B8795] hover:text-[#263345]"
-            }`}
-          >
-            {t.filterOnline} ({onlineCount})
-          </button>
-          <button
-            onClick={() => setFilter("in_meeting")}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-              filter === "in_meeting"
-                ? "bg-white text-[#263345] shadow-xs"
-                : "text-[#7B8795] hover:text-[#263345]"
-            }`}
-          >
-            {t.filterInMeeting} ({inMeetingCount})
-          </button>
-          <button
-            onClick={() => setFilter("offline")}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-              filter === "offline"
-                ? "bg-white text-[#263345] shadow-xs"
-                : "text-[#7B8795] hover:text-[#263345]"
-            }`}
-          >
-            {t.filterOffline}
-          </button>
+        <div className="bg-paper-deep border border-line flex p-1 rounded-sm self-start md:self-auto overflow-x-auto">
+          {[
+            { id: "all" as const, label: `${t.filterAll} (${contacts.length})` },
+            { id: "online" as const, label: `${t.filterOnline} (${onlineCount})` },
+            { id: "in_meeting" as const, label: `${t.filterInMeeting} (${inMeetingCount})` },
+            { id: "offline" as const, label: t.filterOffline },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setFilter(item.id)}
+              className={`px-3 py-1.5 text-xs font-medium rounded-sm transition-colors cursor-pointer whitespace-nowrap ${
+                filter === item.id
+                  ? "bg-accent text-accent-ink border border-ink"
+                  : "text-ink-soft hover:text-ink"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Contacts Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
         {filteredContacts.map((contact) => (
           <div
             key={contact.id}
-            className="bg-white rounded-2xl border border-[#E5E9EE] p-5 flex flex-col justify-between hover:border-[#D3DFED] transition-all hover:shadow-xs group"
+            className="bg-paper border border-ink rounded-sm shadow-hard p-5 flex flex-col justify-between group"
           >
             <div>
-              {/* Top Avatar & Status */}
               <div className="flex items-start justify-between">
                 <div className="relative">
-                  <Avatar className="w-13 h-13 ring-2 ring-[#E5E9EE]">
-                    <AvatarImage src={contact.avatar} />
-                    <AvatarFallback className="bg-[#E8EEF5] text-[#293B52] font-semibold text-sm">
+                  <Avatar className="w-12 h-12 border border-ink">
+                    {contact.avatar ? <AvatarImage src={contact.avatar} alt={contact.name} /> : null}
+                    <AvatarFallback className="bg-paper-deep text-ink font-mono text-sm font-medium">
                       {getInitials(contact.name)}
                     </AvatarFallback>
                   </Avatar>
-                  {/* Status Indicator Dot */}
                   <span
-                    className={`absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full border-2 border-white ${
+                    className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-paper ${
                       contact.status === "online"
-                        ? "bg-[#739B85]"
+                        ? "bg-moss"
                         : contact.status === "in_meeting"
-                        ? "bg-[#D9B36D]"
-                        : "bg-[#7B8795]"
+                        ? "bg-accent"
+                        : "bg-ink-soft/40"
                     }`}
                   />
                 </div>
@@ -187,109 +175,99 @@ export default function ContactsPage() {
                       ? "warning"
                       : "secondary"
                   }
-                  className="text-[10px] capitalize font-medium"
+                  className="text-[10px]"
                 >
                   {contact.status === "in_meeting"
-                    ? (isVietnamese ? "Đang họp" : "In Meeting")
+                    ? isVietnamese
+                      ? "Đang họp"
+                      : "In Meeting"
                     : contact.status === "online"
-                    ? (isVietnamese ? "Trực tuyến" : "Online")
-                    : (isVietnamese ? "Ngoại tuyến" : "Offline")}
+                    ? isVietnamese
+                      ? "Trực tuyến"
+                      : "Online"
+                    : isVietnamese
+                    ? "Ngoại tuyến"
+                    : "Offline"}
                 </Badge>
               </div>
 
-              {/* Name & Role */}
-              <div className="mt-3.5">
-                <h3 className="text-sm font-bold text-[#263345] group-hover:text-[#293B52] transition-colors truncate">
+              <div className="mt-4">
+                <h3 className="font-editorial text-lg font-medium text-ink group-hover:text-accent transition-colors truncate">
                   {contact.name}
                 </h3>
-                <p className="text-xs text-[#7B8795] truncate mt-0.5">{contact.role}</p>
+                <p className="text-xs text-ink-soft truncate mt-0.5">{contact.role}</p>
 
-                <div className="flex items-center gap-1.5 mt-2 text-[11px] text-[#7B8795]">
-                  <Building className="w-3.5 h-3.5 text-[#293B52]" />
+                <div className="flex items-center gap-1.5 mt-2.5 text-[11px] text-ink-soft">
+                  <Building className="w-3.5 h-3.5" strokeWidth={1.5} />
                   <span>{contact.department}</span>
                 </div>
 
-                <div className="flex items-center gap-1.5 mt-1 text-[11px] text-[#7B8795] font-mono truncate">
-                  <Mail className="w-3.5 h-3.5 text-[#293B52]" />
+                <div className="flex items-center gap-1.5 mt-1 text-[11px] text-ink-soft font-mono truncate">
+                  <Mail className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.5} />
                   <span className="truncate">{contact.email}</span>
                 </div>
               </div>
             </div>
 
-            {/* Quick Actions Footer */}
-            <div className="mt-5 pt-3.5 border-t border-[#E5E9EE] flex items-center justify-between gap-2">
-              <span className="text-[10px] text-[#7B8795]">
+            <div className="mt-5 pt-3.5 border-t border-line flex items-center justify-between gap-2">
+              <span className="font-mono text-[10px] text-ink-soft">
                 {contact.status === "offline" && contact.lastSeen
                   ? `${t.lastSeen} ${contact.lastSeen}`
                   : t.availableNow}
               </span>
 
-              <div className="flex items-center gap-1.5">
-                <Button
-                  size="sm"
-                  onClick={() => handleStartCallWith(contact)}
-                  className="bg-[#293B52] hover:bg-[#1E2D3E] text-white text-xs h-8 px-3 font-semibold flex items-center gap-1"
-                >
-                  <Video className="w-3.5 h-3.5" />
-                  <span>{t.callAction}</span>
-                </Button>
-              </div>
+              <Button
+                size="sm"
+                variant="accent"
+                onClick={() => handleStartCallWith(contact)}
+                className="text-xs h-8 px-3.5 flex items-center gap-1.5"
+              >
+                <Video className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <span>{t.callAction}</span>
+              </Button>
             </div>
           </div>
         ))}
       </div>
 
-      {/* Invite Colleague Dialog */}
       <Dialog open={inviteModalOpen} onOpenChange={setInviteModalOpen}>
-        <DialogContent className="sm:max-w-[420px] p-6 border-[#E5E9EE]">
+        <DialogContent className="sm:max-w-[420px] p-6">
           <form onSubmit={handleSendInvite}>
             <DialogHeader>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="p-2 rounded-xl bg-[#E8EEF5] text-[#293B52]">
-                  <UserPlus className="w-5 h-5" />
-                </span>
-                <DialogTitle className="text-xl">{t.inviteModalTitle}</DialogTitle>
-              </div>
-              <DialogDescription>
-                {t.inviteModalDesc}
-              </DialogDescription>
+              <DialogTitle className="font-editorial text-2xl font-medium">
+                {t.inviteModalTitle}
+              </DialogTitle>
+              <DialogDescription>{t.inviteModalDesc}</DialogDescription>
             </DialogHeader>
 
             <div className="py-4 space-y-3">
               <div>
-                <label className="text-xs font-semibold text-[#263345] mb-1.5 block">
+                <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
                   {t.workEmailLabel}
                 </label>
                 <Input
                   type="email"
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="colleague@yourcompany.com"
+                  placeholder="dongdoi@example.com"
                   required
-                  className="text-xs"
+                  className="text-xs h-10"
                 />
               </div>
 
               {invitedSuccess && (
-                <div className="p-3 rounded-xl bg-[#EBF2EE] text-[#4A725D] text-xs font-semibold flex items-center gap-2">
-                  <Check className="w-4 h-4" />
+                <div className="p-3 rounded-sm bg-moss/10 border border-moss/40 text-moss text-xs font-medium flex items-center gap-2">
+                  <Check className="w-4 h-4" strokeWidth={1.5} />
                   <span>{t.inviteSentSuccess}</span>
                 </div>
               )}
             </div>
 
-            <DialogFooter className="gap-2 sm:gap-0">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setInviteModalOpen(false)}
-              >
+            <DialogFooter className="gap-2 sm:gap-2">
+              <Button type="button" variant="outline" onClick={() => setInviteModalOpen(false)}>
                 {t.cancel}
               </Button>
-              <Button
-                type="submit"
-                className="bg-[#293B52] text-white hover:bg-[#1E2D3E]"
-              >
+              <Button type="submit" variant="accent">
                 {t.sendInviteBtn}
               </Button>
             </DialogFooter>

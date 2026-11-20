@@ -3,26 +3,26 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex items-center rounded-sm px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider font-medium border transition-colors focus:outline-2 focus:outline-offset-2 focus:outline-accent",
   {
     variants: {
       variant: {
         default:
-          "border-transparent bg-[#293B52] text-white",
+          "border-ink bg-ink text-paper",
         secondary:
-          "border-transparent bg-[#EDF1F5] text-[#263345]",
+          "border-line bg-paper-deep text-ink-soft",
         outline:
-          "border border-[#E5E9EE] text-[#263345] bg-white",
+          "border-line text-ink bg-transparent",
         success:
-          "border-transparent bg-[#EBF2EE] text-[#4A725D] font-semibold",
+          "border-moss/40 bg-moss/10 text-moss",
         danger:
-          "border-transparent bg-[#FAEEEE] text-[#B85757] font-semibold",
+          "border-danger/40 bg-danger/10 text-danger",
         warning:
-          "border-transparent bg-[#FAF5EA] text-[#9A7228] font-semibold",
+          "border-accent/40 bg-accent/10 text-accent",
         accent:
-          "border-transparent bg-[#F8F2EB] text-[#A67544] font-semibold",
+          "border-accent/40 bg-accent/10 text-accent",
         live:
-          "border-transparent bg-[#FAEEEE] text-[#D77F7F] font-semibold animate-pulse",
+          "border-accent bg-accent text-accent-ink",
       },
     },
     defaultVariants: {
@@ -42,4 +42,3 @@ function Badge({ className, variant, ...props }: BadgeProps) {
 }
 
 export { Badge, badgeVariants };
-

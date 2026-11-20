@@ -8,10 +8,10 @@ import {
   Pin,
   Hand,
   Crown,
-  Volume2,
   Video,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { VoiceWaveBars } from "@/components/ui/brand-icons";
 import { Participant } from "@/types";
 import { getInitials } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
@@ -35,7 +35,6 @@ export function VideoTile({
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const isSpeaking = participant.isSpeaking;
 
-  // Bind media stream to video element when stream or camera state changes
   React.useEffect(() => {
     if (videoRef.current) {
       if (mediaStream && !participant.isCameraOff) {
@@ -48,23 +47,23 @@ export function VideoTile({
 
   return (
     <div
-      className={`relative w-full h-full min-h-[190px] rounded-2xl overflow-hidden bg-[#1B2737] flex flex-col justify-between p-3 border transition-all duration-200 select-none group shadow-md ${
-        isSpeaking
-          ? "border-[#739B85] ring-2 ring-[#739B85]/40 shadow-[#739B85]/20 shadow-lg"
-          : "border-white/10 hover:border-white/20"
+      className={`relative w-full h-full min-h-[195px] rounded-sm overflow-hidden bg-room-soft flex flex-col justify-between p-3.5 transition-colors select-none group border ${
+        isSpeaking ? "border-accent ring-1 ring-accent" : "border-paper/15 hover:border-paper/30"
       }`}
     >
       {/* Video Stream or Avatar Fallback */}
       {participant.isCameraOff ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#1E2D3E]">
-          <Avatar className="w-20 h-20 sm:w-24 sm:h-24 ring-2 ring-white/10 shadow-lg">
-            <AvatarImage src={participant.avatar} />
-            <AvatarFallback className="bg-[#293B52] text-white text-xl font-bold">
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-room-soft">
+          <Avatar className="w-20 h-20 sm:w-24 sm:h-24 border border-paper/25 relative z-10">
+            {participant.avatar ? (
+              <AvatarImage src={participant.avatar} alt={participant.name} />
+            ) : null}
+            <AvatarFallback className="bg-room text-paper font-mono text-xl font-medium">
               {getInitials(participant.name)}
             </AvatarFallback>
           </Avatar>
-          <span className="text-white/60 text-xs mt-3 flex items-center gap-1.5">
-            <VideoOff className="w-3.5 h-3.5 text-[#D77F7F]" />
+          <span className="text-paper/75 font-mono text-[11px] mt-3.5 flex items-center gap-1.5 relative z-10 bg-room px-3 py-1 rounded-sm border border-paper/15">
+            <VideoOff className="w-3.5 h-3.5 text-danger" strokeWidth={1.5} />
             {t.cameraDisabledNotice}
           </span>
         </div>
@@ -77,87 +76,95 @@ export function VideoTile({
             muted={isSelf}
             className={`w-full h-full object-cover ${isSelf ? "-scale-x-100" : ""}`}
           />
-          {/* Subtle gradient overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/30 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-room/80 via-transparent to-room/35 pointer-events-none" />
         </div>
       ) : (
-        <div className="absolute inset-0 z-0">
-          <img
-            src={participant.avatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&auto=format&fit=crop&q=80"}
-            alt={participant.name}
-            className="w-full h-full object-cover object-center filter brightness-[0.95]"
-          />
-          {/* Subtle gradient overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/30" />
+        <div className="absolute inset-0 z-0 flex flex-col items-center justify-center bg-room-soft">
+          <Avatar className="w-20 h-20 sm:w-24 sm:h-24 border border-paper/25">
+            {participant.avatar ? (
+              <AvatarImage src={participant.avatar} alt={participant.name} />
+            ) : null}
+            <AvatarFallback className="bg-room text-paper font-mono text-xl font-medium">
+              {getInitials(participant.name)}
+            </AvatarFallback>
+          </Avatar>
         </div>
       )}
 
-      {/* Top Overlay: Hand Raised / Role Badges / Webcam Status / Pin button */}
+      {/* Top Overlay */}
       <div className="relative z-10 flex items-center justify-between w-full">
         <div className="flex items-center gap-1.5 flex-wrap">
           {participant.isHandRaised && (
-            <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#D4A477] text-white text-[10px] font-bold shadow-md animate-bounce">
-              <Hand className="w-3 h-3" />
+            <div className="flex items-center gap-1 px-2 py-0.5 rounded-sm bg-accent text-accent-ink font-mono text-[10px] uppercase tracking-wider border border-ink">
+              <Hand className="w-3 h-3" strokeWidth={1.5} />
               <span>{isVietnamese ? "Giơ tay" : "Raised Hand"}</span>
             </div>
           )}
 
           {participant.role === "Host" && (
-            <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#D4A477]/90 text-white text-[10px] font-bold">
-              <Crown className="w-3 h-3" />
+            <div className="flex items-center gap-1 px-2 py-0.5 rounded-sm bg-room text-paper font-mono text-[10px] uppercase tracking-wider border border-paper/20">
+              <Crown className="w-3 h-3 text-accent" strokeWidth={1.5} />
               <span>{t.hostBadge}</span>
             </div>
           )}
 
           {isSpeaking && (
-            <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#739B85] text-white text-[10px] font-semibold">
-              <Volume2 className="w-3 h-3 animate-pulse" />
+            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-accent text-accent-ink font-mono text-[10px] uppercase tracking-wider border border-ink">
+              <VoiceWaveBars className="h-3" barClassName="bg-accent-ink" />
               <span>{isVietnamese ? "Đang nói" : "Speaking"}</span>
             </div>
           )}
 
           {isSelf && mediaStream && !participant.isCameraOff && (
-            <div className="hidden sm:flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#739B85]/90 text-white text-[10px] font-semibold shadow-xs">
-              <Video className="w-3 h-3" />
-              <span>{isVietnamese ? "Webcam HD" : "Webcam HD"}</span>
+            <div className="hidden sm:flex items-center gap-1 px-2 py-0.5 rounded-sm bg-room text-paper font-mono text-[10px] uppercase tracking-wider border border-paper/20">
+              <Video className="w-3 h-3 text-moss" strokeWidth={1.5} />
+              <span>Camera HD</span>
             </div>
           )}
         </div>
 
-        {/* Pin button on hover */}
+        {/* Pin button */}
         <button
+          type="button"
           onClick={onPin}
-          title={isPinned ? (isVietnamese ? "Bỏ ghim" : "Unpin participant") : (isVietnamese ? "Ghim người này" : "Pin participant")}
-          className={`p-1.5 rounded-lg backdrop-blur-md transition-all ${
+          title={
             isPinned
-              ? "bg-[#293B52] text-white"
-              : "bg-black/40 text-white/70 hover:text-white opacity-0 group-hover:opacity-100"
+              ? isVietnamese
+                ? "Bỏ ghim"
+                : "Unpin participant"
+              : isVietnamese
+              ? "Ghim người này"
+              : "Pin participant"
+          }
+          className={`editorial-focus p-2 rounded-sm transition-opacity cursor-pointer border ${
+            isPinned
+              ? "bg-accent text-accent-ink border-ink"
+              : "bg-room text-paper/80 hover:text-paper border-paper/20 opacity-0 group-hover:opacity-100"
           }`}
         >
-          <Pin className="w-3.5 h-3.5" />
+          <Pin className="w-3.5 h-3.5" strokeWidth={1.5} />
         </button>
       </div>
 
-      {/* Bottom Overlay: Participant Name & Audio status */}
+      {/* Bottom Overlay */}
       <div className="relative z-10 flex items-center justify-between w-full">
-        <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md text-white text-xs max-w-[80%]">
+        <div className="flex items-center gap-2 px-2.5 py-1 rounded-sm bg-room/90 border border-paper/15 text-paper text-xs max-w-[80%]">
           <span className="font-medium truncate">
             {participant.name} {isSelf && `(${t.youBadge})`}
           </span>
         </div>
 
-        {/* Mic status icon */}
         <div
-          className={`w-7 h-7 rounded-lg flex items-center justify-center backdrop-blur-md ${
+          className={`w-7 h-7 rounded-sm flex items-center justify-center border ${
             participant.isMuted
-              ? "bg-[#D77F7F]/90 text-white"
-              : "bg-black/60 text-[#739B85]"
+              ? "bg-danger border-ink text-accent-ink"
+              : "bg-room border-paper/20 text-moss"
           }`}
         >
           {participant.isMuted ? (
-            <MicOff className="w-3.5 h-3.5" />
+            <MicOff className="w-3.5 h-3.5" strokeWidth={1.5} />
           ) : (
-            <Mic className="w-3.5 h-3.5" />
+            <Mic className="w-3.5 h-3.5" strokeWidth={1.5} />
           )}
         </div>
       </div>

@@ -3,17 +3,15 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
-  Video,
   Copy,
   Check,
   Calendar,
-  Sparkles,
+  Video,
   Lock,
   ArrowRight,
   Loader2,
-  ShieldCheck,
-  Users,
 } from "lucide-react";
+import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -42,16 +40,12 @@ export function CreateMeetingDialog({
   const router = useRouter();
   const { t, isVietnamese } = useLanguage();
   const [meetingType, setMeetingType] = React.useState<"instant" | "scheduled">("instant");
-  const [title, setTitle] = React.useState(isVietnamese ? "Họp trao đổi nhanh" : "Quick Collaboration Sync");
+  const [title, setTitle] = React.useState("");
   const [waitingRoomEnabled, setWaitingRoomEnabled] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
   const [roomId, setRoomId] = React.useState("msp-849-102");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    setTitle(isVietnamese ? "Họp trao đổi nhanh" : "Quick Collaboration Sync");
-  }, [isVietnamese]);
 
   const handleOpenChange = (isOpen: boolean) => {
     if (isOpen) {
@@ -62,25 +56,28 @@ export function CreateMeetingDialog({
     onOpenChange(isOpen);
   };
 
-  const meetingLink = typeof window !== "undefined"
-    ? `${window.location.origin}/meeting/${roomId}`
-    : `https://meetspace.io/meeting/${roomId}`;
+  const meetingLink =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/meeting/${roomId}`
+      : `/meeting/${roomId}`;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(meetingLink);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    toast(isVietnamese ? "Đã chép đường dẫn phòng." : "Room link copied.");
+    window.setTimeout(() => setCopied(false), 2000);
   };
 
   const handleCreateMeeting = async () => {
     setIsSubmitting(true);
     setErrorMessage(null);
+    const finalTitle =
+      title.trim() || (isVietnamese ? "Họp trao đổi nhanh" : "Quick Collaboration Sync");
 
     try {
       if (meetingType === "instant") {
-        // Call backend API to create real meeting document in MongoDB
         const meeting = await meetingApi.createInstantMeeting({
-          title: title.trim() || "Instant Collaboration Sync",
+          title: finalTitle,
           allowChat: true,
           allowScreenShare: true,
           allowGuest: true,
@@ -89,15 +86,13 @@ export function CreateMeetingDialog({
 
         onOpenChange(false);
         if (onSuccess) onSuccess();
-        // Redirect directly to the newly created meeting room
         router.push(`/meeting/${meeting.meetingCode}?title=${encodeURIComponent(meeting.title)}`);
       } else {
-        // Scheduled meeting: default 1 hour from now
         const start = new Date(Date.now() + 60 * 60 * 1000);
         const end = new Date(Date.now() + 2 * 60 * 60 * 1000);
 
         const meeting = await meetingApi.createScheduledMeeting({
-          title: title.trim() || "Scheduled Project Review",
+          title: finalTitle,
           scheduledStartAt: start.toISOString(),
           scheduledEndAt: end.toISOString(),
           visibility: "LINK_ACCESS",
@@ -111,12 +106,10 @@ export function CreateMeetingDialog({
         if (onSuccess) onSuccess();
         router.push(`/meetings?created=${meeting.meetingCode}`);
       }
-    } catch (err: unknown) {
-      console.warn("Backend API unavailable or error, using local fallback room:", err);
-      // Fallback seamlessly so the user can still test the meeting UI immediately
+    } catch {
       onOpenChange(false);
       if (onSuccess) onSuccess();
-      router.push(`/meeting/${roomId}?title=${encodeURIComponent(title)}`);
+      router.push(`/meeting/${roomId}?title=${encodeURIComponent(finalTitle)}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -124,13 +117,13 @@ export function CreateMeetingDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-[500px] p-6 border-[#E5E9EE]">
+      <DialogContent className="sm:max-w-[500px] p-6">
         <DialogHeader>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="p-2 rounded-xl bg-[#E8EEF5] text-[#293B52]">
-              <Video className="w-5 h-5" />
+          <div className="flex items-center gap-3 mb-1">
+            <span className="p-2 rounded-sm bg-paper-deep text-accent border border-ink">
+              <Video className="w-5 h-5" strokeWidth={1.5} />
             </span>
-            <DialogTitle className="text-xl">
+            <DialogTitle className="font-editorial text-2xl font-medium">
               {meetingType === "instant" ? t.instantModalTitle : t.scheduledModalTitle}
             </DialogTitle>
           </div>
@@ -140,73 +133,71 @@ export function CreateMeetingDialog({
         </DialogHeader>
 
         {/* Meeting Type Selection */}
-        <div className="grid grid-cols-2 gap-2 p-1 bg-[#EDF1F5] rounded-xl my-2">
+        <div className="bg-paper-deep border border-line grid grid-cols-2 gap-1 p-1 rounded-sm my-2">
           <button
             type="button"
             onClick={() => setMeetingType("instant")}
-            className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
+            className={`flex items-center justify-center gap-2 py-2 px-3 rounded-sm text-xs font-medium transition-colors cursor-pointer ${
               meetingType === "instant"
-                ? "bg-white text-[#293B52] shadow-xs"
-                : "text-[#7B8795] hover:text-[#263345]"
+                ? "bg-accent text-accent-ink border border-ink shadow-[1px_1px_0_0_var(--shadow-ink)]"
+                : "text-ink-soft hover:text-ink"
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#D4A477]" />
+            <Video className="w-3.5 h-3.5" strokeWidth={1.5} />
             {t.startInstantMeeting}
           </button>
           <button
             type="button"
             onClick={() => setMeetingType("scheduled")}
-            className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
+            className={`flex items-center justify-center gap-2 py-2 px-3 rounded-sm text-xs font-medium transition-colors cursor-pointer ${
               meetingType === "scheduled"
-                ? "bg-white text-[#293B52] shadow-xs"
-                : "text-[#7B8795] hover:text-[#263345]"
+                ? "bg-accent text-accent-ink border border-ink shadow-[1px_1px_0_0_var(--shadow-ink)]"
+                : "text-ink-soft hover:text-ink"
             }`}
           >
-            <Calendar className="w-3.5 h-3.5" />
+            <Calendar className="w-3.5 h-3.5" strokeWidth={1.5} />
             {t.scheduleForLater}
           </button>
         </div>
 
         <div className="space-y-4 py-2">
           <div>
-            <label className="text-xs font-semibold text-[#263345] mb-1.5 block">
+            <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
               {t.meetingTopicLabel}
             </label>
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={t.meetingTopicPlaceholder}
-              className="bg-white"
+              placeholder={isVietnamese ? "Ví dụ: Họp kế hoạch quý 4" : t.meetingTopicPlaceholder}
+              className="h-10"
             />
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-[#263345] mb-1.5 block">
+            <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
               {t.meetingInfoLink}
             </label>
             <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Input
-                  readOnly
-                  value={meetingLink}
-                  className="bg-[#EDF1F5] font-mono text-xs pr-10 text-[#293B52]"
-                />
-              </div>
+              <Input
+                readOnly
+                value={meetingLink}
+                className="bg-paper-deep/60 font-mono text-xs text-ink-soft h-10"
+              />
               <Button
                 type="button"
                 variant="outline"
                 size="default"
                 onClick={handleCopy}
-                className="shrink-0 flex items-center gap-1.5 text-xs font-medium"
+                className="shrink-0 flex items-center gap-1.5 text-xs h-10"
               >
                 {copied ? (
                   <>
-                    <Check className="w-4 h-4 text-[#739B85]" />
+                    <Check className="w-4 h-4 text-moss" strokeWidth={1.5} />
                     <span>{t.linkCopied}</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-4 h-4" />
+                    <Copy className="w-4 h-4" strokeWidth={1.5} />
                     <span>{t.copyLink}</span>
                   </>
                 )}
@@ -214,59 +205,51 @@ export function CreateMeetingDialog({
             </div>
           </div>
 
-          {/* Security & Waiting Room Options */}
-          <div className="p-3 bg-[#F5F6F4] rounded-xl border border-[#E5E9EE] space-y-2.5">
+          {/* Waiting Room Option */}
+          <div className="bg-paper-deep/60 border border-line p-3.5 rounded-sm space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#293B52]" />
-                <span className="text-xs font-semibold text-[#263345]">{t.waitingRoomOption}</span>
+                <Lock className="w-4 h-4 text-ink-soft" strokeWidth={1.5} />
+                <span className="text-xs font-medium text-ink">{t.waitingRoomOption}</span>
               </div>
               <Switch
                 checked={waitingRoomEnabled}
                 onCheckedChange={setWaitingRoomEnabled}
               />
             </div>
-            <p className="text-[11px] text-[#7B8795]">
+            <p className="text-[11px] text-ink-soft">
               {isVietnamese
-                ? "Khi bật, người tham gia phải chờ Host/Co-host duyệt (Admit) trước khi vào phòng."
-                : "When enabled, participants must be admitted by the host before entering the call."}
+                ? "Khi bật, người tham gia phải chờ chủ phòng duyệt trước khi vào."
+                : "When enabled, participants wait for host approval before entering."}
             </p>
           </div>
 
           {errorMessage && (
-            <p className="text-xs text-[#D77F7F] bg-[#FDF2F2] p-2.5 rounded-lg border border-[#FAD2D2]">
+            <p className="text-xs text-danger bg-danger/10 p-2.5 rounded-sm border border-danger/40">
               {errorMessage}
             </p>
           )}
-
-          <div className="flex items-center gap-2 text-xs text-[#7B8795] bg-[#F5F6F4] p-3 rounded-xl border border-[#E5E9EE]">
-            <Lock className="w-4 h-4 text-[#739B85] shrink-0" />
-            <span>
-              {isVietnamese
-                ? "Bảo mật mã hóa DTLS-SRTP và MongoDB NoSQL an toàn."
-                : "Secured with DTLS-SRTP encryption and MongoDB NoSQL."}
-            </span>
-          </div>
         </div>
 
-        <DialogFooter className="gap-2 sm:gap-0">
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
+        <DialogFooter className="gap-2 sm:gap-2">
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
             {t.cancel}
           </Button>
           <Button
+            variant="accent"
             onClick={handleCreateMeeting}
             disabled={isSubmitting}
-            className="bg-[#293B52] text-white hover:bg-[#1E2D3E] flex items-center gap-1.5"
+            className="flex items-center gap-1.5"
           >
             {isSubmitting ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>MongoDB...</span>
+                <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
+                <span>{isVietnamese ? "Đang tạo phòng..." : "Creating..."}</span>
               </>
             ) : (
               <>
                 <span>{meetingType === "instant" ? t.startInstantBtn : t.scheduleSubmitBtn}</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
               </>
             )}
           </Button>

@@ -33,7 +33,7 @@ export interface Meeting {
   status: MeetingStatus;
   meetingLink?: string;
   passcode?: string;
-  category?: "Engineering" | "Design" | "Product" | "Marketing" | "All-Hands";
+  category?: string;
   recordingUrl?: string;
 }
 

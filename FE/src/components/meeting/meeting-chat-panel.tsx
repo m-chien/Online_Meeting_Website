@@ -1,13 +1,8 @@
 "use client";
 
 import * as React from "react";
-import {
-  MessageSquare,
-  Send,
-  X,
-  FileCode,
-  Wifi,
-} from "lucide-react";
+import { useAutoAnimate } from "@formkit/auto-animate/react";
+import { MessageSquare, Send, X, FileCode } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ChatMessage } from "@/types";
@@ -28,6 +23,7 @@ export function MeetingChatPanel({
 }: MeetingChatPanelProps) {
   const [text, setText] = React.useState("");
   const endRef = React.useRef<HTMLDivElement>(null);
+  const [listRef] = useAutoAnimate<HTMLDivElement>({ duration: 180 });
   const { t, isVietnamese } = useLanguage();
 
   React.useEffect(() => {
@@ -42,33 +38,31 @@ export function MeetingChatPanel({
   };
 
   return (
-    <div className="w-80 sm:w-96 bg-[#1E2D3E] border-l border-white/10 flex flex-col h-full text-white shrink-0 z-20">
-      {/* Header */}
-      <div className="p-4 border-b border-white/10 flex items-center justify-between">
+    <aside className="w-80 sm:w-96 bg-room-soft border-l border-paper/15 flex flex-col h-full text-paper shrink-0 z-20">
+      <div className="p-4 border-b border-paper/15 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <MessageSquare className="w-4 h-4 text-[#739B85]" />
-          <h3 className="text-sm font-bold">{t.chatPanelTitle}</h3>
-          {stompConnected ? (
-            <span className="flex items-center gap-1 text-[10px] text-[#739B85] bg-[#739B85]/20 px-2 py-0.5 rounded-full font-medium ml-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#739B85] animate-pulse" />
-              WS Live
-            </span>
-          ) : (
-            <span className="text-[10px] text-white/50 bg-white/10 px-2 py-0.5 rounded-full ml-1">
-              Offline
-            </span>
-          )}
+          <MessageSquare className="w-4 h-4 text-accent" strokeWidth={1.5} />
+          <h3 className="text-sm font-semibold">{t.chatPanelTitle}</h3>
+          <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-sm bg-room border border-paper/15 text-paper/80 ml-1">
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                stompConnected ? "bg-moss" : "bg-paper/40"
+              }`}
+            />
+            {stompConnected ? (isVietnamese ? "Trực tiếp" : "Live") : "Offline"}
+          </span>
         </div>
         <button
+          type="button"
           onClick={onClose}
-          className="p-1 rounded-lg text-white/60 hover:text-white hover:bg-white/10"
+          aria-label="Đóng khung chat"
+          className="editorial-focus p-1.5 rounded-sm text-paper/65 hover:text-paper hover:bg-room transition-colors cursor-pointer"
         >
-          <X className="w-4 h-4" />
+          <X className="w-4 h-4" strokeWidth={1.5} />
         </button>
       </div>
 
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-3.5 text-xs">
+      <div ref={listRef} className="flex-1 overflow-y-auto p-4 space-y-3.5 text-xs">
         {messages.map((msg) => {
           const isOwn = msg.isCurrentUser;
 
@@ -77,26 +71,26 @@ export function MeetingChatPanel({
               key={msg.id}
               className={`flex flex-col ${isOwn ? "items-end" : "items-start"}`}
             >
-              <div className="flex items-center gap-1.5 mb-1 text-[10px] text-white/60">
-                <span className="font-semibold text-white/90">
+              <div className="flex items-center gap-1.5 mb-1 font-mono text-[10px] text-paper/55">
+                <span className="font-medium text-paper/85">
                   {isOwn ? t.youBadge : msg.senderName}
                 </span>
-                <span>• {msg.timestamp}</span>
+                <span>· {msg.timestamp}</span>
               </div>
 
               <div
-                className={`p-3 rounded-2xl max-w-[85%] leading-relaxed ${
+                className={`p-3 rounded-sm max-w-[85%] leading-relaxed border ${
                   isOwn
-                    ? "bg-[#293B52] text-white rounded-tr-xs border border-white/15 shadow-sm"
-                    : "bg-white/10 text-white rounded-tl-xs"
+                    ? "bg-accent text-accent-ink border-ink"
+                    : "bg-room text-paper border-paper/15"
                 }`}
               >
                 <p className="whitespace-pre-wrap break-words">{msg.content}</p>
                 {msg.attachment && (
-                  <div className="mt-2 p-2 rounded-lg bg-black/30 border border-white/10 flex items-center gap-2">
-                    <FileCode className="w-4 h-4 text-[#D4A477]" />
+                  <div className="mt-2 p-2 rounded-sm bg-room/60 border border-paper/15 flex items-center gap-2">
+                    <FileCode className="w-4 h-4 text-paper/75" strokeWidth={1.5} />
                     <div>
-                      <div className="font-semibold text-[11px] truncate">
+                      <div className="font-medium text-[11px] truncate">
                         {msg.attachment.name}
                       </div>
                       <div className="text-[10px] opacity-75">{msg.attachment.size}</div>
@@ -110,26 +104,26 @@ export function MeetingChatPanel({
         <div ref={endRef} />
       </div>
 
-      {/* Send Input Form */}
       <form
         onSubmit={handleSubmit}
-        className="p-3 border-t border-white/10 bg-[#1B2737] flex items-center gap-2"
+        className="p-3 border-t border-paper/15 bg-room flex items-center gap-2"
       >
         <Input
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder={t.sendChatPlaceholder}
-          className="h-9 text-xs bg-white/10 border-white/10 text-white placeholder-white/40 focus-visible:ring-1 focus-visible:ring-[#739B85]"
+          className="h-9 text-xs bg-room-soft border-paper/20 text-paper placeholder:text-paper/45 focus-visible:border-accent"
         />
         <Button
           type="submit"
           size="sm"
-          className="h-9 w-9 p-0 bg-[#293B52] text-white hover:bg-[#344A66] shrink-0 border border-white/15"
+          variant="accent"
+          className="h-9 w-9 p-0 shrink-0"
           title={t.sendBtn}
         >
-          <Send className="w-4 h-4" />
+          <Send className="w-4 h-4" strokeWidth={1.5} />
         </Button>
       </form>
-    </div>
+    </aside>
   );
 }

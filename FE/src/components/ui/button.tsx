@@ -4,31 +4,31 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-lg text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#293B52] disabled:pointer-events-none disabled:opacity-50 select-none",
+  "inline-flex items-center justify-center whitespace-nowrap rounded-sm text-sm font-medium transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50 select-none cursor-pointer",
   {
     variants: {
       variant: {
         default:
-          "bg-[#293B52] text-white shadow-xs hover:bg-[#1E2D3E] active:scale-[0.98]",
+          "bg-accent text-accent-ink border border-ink shadow-hard-sm hard-press-sm hover:bg-accent/95",
         destructive:
-          "bg-[#D77F7F] text-white shadow-xs hover:bg-[#C86E6E] active:scale-[0.98]",
+          "bg-danger text-accent-ink border border-ink shadow-hard-sm hard-press-sm hover:bg-danger/95",
         outline:
-          "border border-[#E5E9EE] bg-white text-[#263345] hover:bg-[#F5F6F4] hover:border-[#D3DFED]",
+          "border border-ink bg-paper text-ink shadow-hard-sm hard-press-sm hover:bg-paper-deep",
         secondary:
-          "bg-[#EDF1F5] text-[#263345] hover:bg-[#E0E7EE]",
+          "bg-paper-deep text-ink border border-line hover:border-ink",
         ghost:
-          "text-[#263345] hover:bg-[#EDF1F5] hover:text-[#1B2737]",
+          "text-ink-soft hover:bg-paper-deep/70 hover:text-ink",
         accent:
-          "bg-[#D4A477] text-white hover:bg-[#C59363] active:scale-[0.98]",
+          "bg-accent text-accent-ink border border-ink shadow-hard-sm hard-press-sm hover:bg-accent/95",
         link:
-          "text-[#293B52] underline-offset-4 hover:underline",
+          "text-accent underline underline-offset-4 hover:text-ink",
         navySoft:
-          "bg-[#E8EEF5] text-[#293B52] font-semibold hover:bg-[#D9E4F0]",
+          "bg-paper-deep text-ink border border-line hover:border-ink",
       },
       size: {
-        default: "h-9 px-4 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-10 rounded-lg px-6 text-sm",
+        default: "h-10 px-4 py-2",
+        sm: "h-8 rounded-sm px-3 text-xs",
+        lg: "h-11 rounded-sm px-6 text-sm",
         icon: "h-9 w-9",
         iconSm: "h-8 w-8",
         iconLg: "h-11 w-11",
@@ -62,4 +62,3 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 Button.displayName = "Button";
 
 export { Button, buttonVariants };
-

@@ -3,12 +3,12 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
-  LogIn,
   Mic,
   MicOff,
   Video,
   VideoOff,
   ArrowRight,
+  LogIn,
 } from "lucide-react";
 import {
   Dialog,
@@ -21,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { authApi } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 
 interface JoinMeetingDialogProps {
@@ -35,14 +36,27 @@ export function JoinMeetingDialog({
   const router = useRouter();
   const { t, isVietnamese } = useLanguage();
   const [meetingCode, setMeetingCode] = React.useState("");
-  const [displayName, setDisplayName] = React.useState(isVietnamese ? "Thành viên MeetSpace" : "Alex Morgan");
+  const [displayName, setDisplayName] = React.useState("");
   const [micOn, setMicOn] = React.useState(true);
   const [cameraOn, setCameraOn] = React.useState(true);
   const [error, setError] = React.useState("");
 
   React.useEffect(() => {
-    setDisplayName(isVietnamese ? "Thành viên MeetSpace" : "Alex Morgan");
-  }, [isVietnamese]);
+    if (!open || typeof window === "undefined") return;
+    if (!window.localStorage.getItem("meetspace_token")) return;
+    let active = true;
+    authApi
+      .getMe()
+      .then((user) => {
+        if (active && user?.fullName) {
+          setDisplayName((prev) => prev || user.fullName);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [open]);
 
   const handleJoin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,26 +67,30 @@ export function JoinMeetingDialog({
 
     let code = meetingCode.trim();
     if (code.includes("/")) {
-      const parts = code.split("/");
-      code = parts[parts.length - 1];
+      const parts = code.replace(/\/+$/, "").split("/");
+      code = parts[parts.length - 1].split("?")[0];
     }
+
+    const finalName =
+      displayName.trim() ||
+      `${isVietnamese ? "Khách" : "Guest"} ${Math.floor(10 + Math.random() * 90)}`;
 
     onOpenChange(false);
     router.push(
-      `/meeting/${encodeURIComponent(code)}?name=${encodeURIComponent(displayName)}&mic=${micOn}&cam=${cameraOn}`
+      `/meeting/${encodeURIComponent(code)}?name=${encodeURIComponent(finalName)}&mic=${micOn}&cam=${cameraOn}`
     );
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[460px] p-6 border-[#E5E9EE]">
+      <DialogContent className="sm:max-w-[460px] p-6">
         <form onSubmit={handleJoin}>
           <DialogHeader>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="p-2 rounded-xl bg-[#E8EEF5] text-[#293B52]">
-                <LogIn className="w-5 h-5" />
+            <div className="flex items-center gap-3 mb-1">
+              <span className="p-2 rounded-sm bg-paper-deep text-accent border border-ink">
+                <LogIn className="w-5 h-5" strokeWidth={1.5} />
               </span>
-              <DialogTitle className="text-xl">{t.joinModalTitle}</DialogTitle>
+              <DialogTitle className="font-editorial text-2xl font-medium">{t.joinModalTitle}</DialogTitle>
             </div>
             <DialogDescription>
               {t.joinModalDesc}
@@ -81,7 +99,7 @@ export function JoinMeetingDialog({
 
           <div className="space-y-4 py-4">
             <div>
-              <label className="text-xs font-semibold text-[#263345] mb-1.5 block">
+              <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
                 {t.meetingCodeInputLabel}
               </label>
               <Input
@@ -91,50 +109,50 @@ export function JoinMeetingDialog({
                   setError("");
                 }}
                 placeholder={isVietnamese ? "Ví dụ: msp-sprint-sync hoặc dán link phòng" : "e.g. msp-sprint-sync or paste URL"}
-                className="bg-white font-mono text-sm"
+                className="font-mono text-sm h-10"
                 autoFocus
               />
-              {error && <p className="text-xs text-[#D77F7F] mt-1">{error}</p>}
+              {error && <p className="text-xs text-danger mt-1">{error}</p>}
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-[#263345] mb-1.5 block">
+              <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
                 {t.yourNameInputLabel}
               </label>
               <Input
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder={isVietnamese ? "Tên hiển thị của bạn" : "Your name"}
-                className="bg-white"
+                placeholder={isVietnamese ? "Nhập tên của bạn (ví dụ: Minh)..." : "Your name (e.g. Alex)..."}
+                className="h-10"
               />
             </div>
 
             {/* Quick AV Pre-flight Toggles */}
-            <div className="bg-[#EDF1F5] p-3.5 rounded-xl space-y-3">
-              <span className="text-[11px] font-semibold text-[#7B8795] uppercase tracking-wider block">
+            <div className="bg-paper-deep/60 border border-line p-3.5 rounded-sm space-y-3">
+              <span className="font-mono text-[10px] font-medium text-ink-soft uppercase tracking-wider block">
                 {isVietnamese ? "Cài đặt Micro & Camera trước khi vào" : "Pre-flight Audio & Video"}
               </span>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className={`p-1.5 rounded-lg ${micOn ? "bg-white text-[#293B52]" : "bg-[#D77F7F]/20 text-[#D77F7F]"}`}>
-                    {micOn ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
+                  <div className={`p-2 rounded-sm border ${micOn ? "bg-paper border-ink text-moss" : "bg-danger/10 border-danger/40 text-danger"}`}>
+                    {micOn ? <Mic className="w-4 h-4" strokeWidth={1.5} /> : <MicOff className="w-4 h-4" strokeWidth={1.5} />}
                   </div>
                   <div>
-                    <div className="text-xs font-medium text-[#263345]">Microphone</div>
-                    <div className="text-[11px] text-[#7B8795]">{micOn ? (isVietnamese ? "Bật tiếng khi vào" : "Unmuted upon entry") : (isVietnamese ? "Tắt tiếng" : "Muted")}</div>
+                    <div className="text-xs font-medium text-ink">Microphone</div>
+                    <div className="text-[11px] text-ink-soft">{micOn ? (isVietnamese ? "Bật tiếng khi vào" : "Unmuted upon entry") : (isVietnamese ? "Tắt tiếng" : "Muted")}</div>
                   </div>
                 </div>
                 <Switch checked={micOn} onCheckedChange={setMicOn} />
               </div>
 
-              <div className="flex items-center justify-between pt-1 border-t border-[#E5E9EE]">
+              <div className="flex items-center justify-between pt-2 border-t border-line">
                 <div className="flex items-center gap-2.5">
-                  <div className={`p-1.5 rounded-lg ${cameraOn ? "bg-white text-[#293B52]" : "bg-[#D77F7F]/20 text-[#D77F7F]"}`}>
-                    {cameraOn ? <Video className="w-4 h-4" /> : <VideoOff className="w-4 h-4" />}
+                  <div className={`p-2 rounded-sm border ${cameraOn ? "bg-paper border-ink text-ink" : "bg-danger/10 border-danger/40 text-danger"}`}>
+                    {cameraOn ? <Video className="w-4 h-4" strokeWidth={1.5} /> : <VideoOff className="w-4 h-4" strokeWidth={1.5} />}
                   </div>
                   <div>
-                    <div className="text-xs font-medium text-[#263345]">Camera Preview</div>
-                    <div className="text-[11px] text-[#7B8795]">{cameraOn ? (isVietnamese ? "Bật camera" : "Camera enabled") : (isVietnamese ? "Tắt camera" : "Camera turned off")}</div>
+                    <div className="text-xs font-medium text-ink">Camera Preview</div>
+                    <div className="text-[11px] text-ink-soft">{cameraOn ? (isVietnamese ? "Bật camera" : "Camera enabled") : (isVietnamese ? "Tắt camera" : "Camera turned off")}</div>
                   </div>
                 </div>
                 <Switch checked={cameraOn} onCheckedChange={setCameraOn} />
@@ -152,7 +170,7 @@ export function JoinMeetingDialog({
             </Button>
             <Button
               type="submit"
-              className="bg-[#293B52] text-white hover:bg-[#1E2D3E] flex items-center gap-1.5"
+              className="flex items-center gap-1.5"
             >
               <span>{t.joinRoomBtn}</span>
               <ArrowRight className="w-4 h-4" />
@@ -163,4 +181,3 @@ export function JoinMeetingDialog({
     </Dialog>
   );
 }
-
