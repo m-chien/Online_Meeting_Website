@@ -225,8 +225,20 @@ export class WebRTCMeetingService {
         stream.addTrack(event.track);
       }
 
-      // Only surface remote stream callback once there is a live non-muted track or stream reference
-      this.onRemoteStream(peerId, stream, this.peerNames.get(peerId) || peerName);
+      const notify = () => {
+        if (this.isDestroyed) return;
+        const current = this.remoteStreams.get(peerId);
+        if (!current) return;
+        // Pass fresh MediaStream wrapper so React useEffect([mediaStream]) sees new video tracks
+        this.onRemoteStream(
+          peerId,
+          new MediaStream(current.getTracks()),
+          this.peerNames.get(peerId) || peerName
+        );
+      };
+
+      event.track.onunmute = notify;
+      notify();
     };
 
     pc.oniceconnectionstatechange = () => {
@@ -254,34 +266,74 @@ export class WebRTCMeetingService {
     return pc;
   }
 
-  private async attachLocalTracksToTransceivers(pc: RTCPeerConnection) {
-    if (!this.localStream) return;
+  private async attachLocalTracksToTransceivers(pc: RTCPeerConnection): Promise<boolean> {
+    if (!this.localStream) return false;
     const audioTrack = this.localStream.getAudioTracks()[0] || null;
     const videoTrack = this.localStream.getVideoTracks()[0] || null;
 
     const transceivers = pc.getTransceivers();
     let attachedAudio = false;
     let attachedVideo = false;
+    let needsRenegotiation = false;
 
     for (const t of transceivers) {
       const kind = t.receiver.track?.kind || t.sender.track?.kind;
       if (kind === "audio" && audioTrack && !attachedAudio) {
         attachedAudio = true;
+        const hadNoTrack = !t.sender.track;
         if (t.sender.track?.id !== audioTrack.id) {
           await t.sender.replaceTrack(audioTrack).catch(() => {});
         }
         if (t.direction === "recvonly" || t.direction === "inactive") {
           t.direction = "sendrecv";
+          needsRenegotiation = true;
+        } else if (hadNoTrack && t.currentDirection && t.currentDirection !== "sendrecv" && t.currentDirection !== "sendonly") {
+          needsRenegotiation = true;
         }
       } else if (kind === "video" && videoTrack && !attachedVideo) {
         attachedVideo = true;
+        const hadNoTrack = !t.sender.track;
         if (t.sender.track?.id !== videoTrack.id) {
           await t.sender.replaceTrack(videoTrack).catch(() => {});
         }
         if (t.direction === "recvonly" || t.direction === "inactive") {
           t.direction = "sendrecv";
+          needsRenegotiation = true;
+        } else if (hadNoTrack && t.currentDirection && t.currentDirection !== "sendrecv" && t.currentDirection !== "sendonly") {
+          needsRenegotiation = true;
         }
       }
+    }
+
+    return needsRenegotiation;
+  }
+
+  private async renegotiatePeer(peerId: string, pc: RTCPeerConnection) {
+    if (this.isDestroyed || this.makingOffer.get(peerId) || pc.signalingState !== "stable") {
+      return;
+    }
+    try {
+      this.makingOffer.set(peerId, true);
+      const offer = await pc.createOffer();
+      if (pc.signalingState !== "stable") return;
+      await pc.setLocalDescription(offer);
+      const sdpObj = pc.localDescription
+        ? { type: pc.localDescription.type, sdp: pc.localDescription.sdp }
+        : offer;
+      if (sdpObj.sdp) {
+        this.lastOfferSdp.set(peerId, sdpObj.sdp);
+      }
+      this.sendSignalFn({
+        type: "offer",
+        senderId: this.selfId,
+        senderName: this.selfName,
+        targetId: peerId,
+        sdp: sdpObj,
+      });
+    } catch {
+      // Ignore transient renegotiation errors
+    } finally {
+      this.makingOffer.set(peerId, false);
     }
   }
 
@@ -424,15 +476,19 @@ export class WebRTCMeetingService {
   }
 
   /**
-   * Update active tracks when user camera/mic becomes ready or toggles without altering m-line order
+   * Update active tracks when user camera/mic becomes ready or toggles, renegotiating if a transceiver was recvonly
    */
   public updateLocalStream(newStream: MediaStream | null) {
     this.localStream = newStream;
     if (!newStream) return;
 
-    this.peers.forEach((pc) => {
-      if (pc.connectionState !== "closed") {
-        void this.attachLocalTracksToTransceivers(pc);
+    this.peers.forEach((pc, peerId) => {
+      if (pc.connectionState !== "closed" && pc.connectionState !== "failed") {
+        void this.attachLocalTracksToTransceivers(pc).then((needsRenegotiation) => {
+          if (needsRenegotiation) {
+            void this.renegotiatePeer(peerId, pc);
+          }
+        });
       }
     });
   }

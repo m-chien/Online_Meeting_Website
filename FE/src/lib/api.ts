@@ -539,7 +539,56 @@ export const recordingsApi = {
     return request<PageResponse<ApiRecording>>(`/recordings?page=${page}&size=${size}`);
   },
 
+  getRecording: async (id: string): Promise<ApiRecording> => {
+    return request<ApiRecording>(`/recordings/${id}`);
+  },
+
   deleteRecording: async (id: string): Promise<void> => {
     return request<void>(`/recordings/${id}`, { method: "DELETE" });
+  },
+};
+
+// 7. Friends & Contacts API
+export interface ApiFriendRelation {
+  friendshipId: string | null;
+  user: ApiUser;
+  relationStatus: "NONE" | "PENDING_SENT" | "PENDING_RECEIVED" | "ACCEPTED";
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ApiFriendsOverview {
+  friends: ApiFriendRelation[];
+  incomingRequests: ApiFriendRelation[];
+  outgoingRequests: ApiFriendRelation[];
+}
+
+export const friendApi = {
+  getOverview: async (): Promise<ApiFriendsOverview> => {
+    return request<ApiFriendsOverview>("/friends");
+  },
+
+  searchDirectory: async (query?: string): Promise<ApiFriendRelation[]> => {
+    const qs = query ? `?query=${encodeURIComponent(query)}` : "";
+    return request<ApiFriendRelation[]>(`/friends/directory${qs}`);
+  },
+
+  sendRequest: async (payload: { targetUserId?: string; email?: string }): Promise<ApiFriendRelation> => {
+    return request<ApiFriendRelation>("/friends/request", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  acceptRequest: async (friendshipId: string): Promise<ApiFriendRelation> => {
+    return request<ApiFriendRelation>(`/friends/${friendshipId}/accept`, {
+      method: "POST",
+    });
+  },
+
+  removeOrDecline: async (friendshipId: string): Promise<void> => {
+    return request<void>(`/friends/${friendshipId}`, {
+      method: "DELETE",
+    });
   },
 };

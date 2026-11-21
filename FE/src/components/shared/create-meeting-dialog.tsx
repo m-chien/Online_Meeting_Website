@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { meetingApi } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+import { getDefaultScheduleSlot, getTodayDateInputValue, validateScheduleSlot } from "@/lib/utils";
 
 interface CreateMeetingDialogProps {
   open: boolean;
@@ -39,44 +40,45 @@ export function CreateMeetingDialog({
   const { t, isVietnamese } = useLanguage();
   const [meetingType, setMeetingType] = React.useState<"instant" | "scheduled">("instant");
   const [title, setTitle] = React.useState("");
+  const defaultSlot = React.useMemo(() => getDefaultScheduleSlot(), []);
+  const [scheduleDate, setScheduleDate] = React.useState(defaultSlot.date);
+  const [scheduleStart, setScheduleStart] = React.useState(defaultSlot.startTime);
+  const [scheduleEnd, setScheduleEnd] = React.useState(defaultSlot.endTime);
   const [waitingRoomEnabled, setWaitingRoomEnabled] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
+  const todayStr = getTodayDateInputValue();
+
   const handleOpenChange = (isOpen: boolean) => {
     if (isOpen) {
       setErrorMessage(null);
+      const freshSlot = getDefaultScheduleSlot();
+      setScheduleDate(freshSlot.date);
+      setScheduleStart(freshSlot.startTime);
+      setScheduleEnd(freshSlot.endTime);
     }
     onOpenChange(isOpen);
   };
 
   const handleCreateMeeting = async () => {
-    setIsSubmitting(true);
     setErrorMessage(null);
     const finalTitle =
       title.trim() || (isVietnamese ? "Họp trao đổi nhanh" : "Quick Collaboration Sync");
 
-    try {
-      if (meetingType === "instant") {
-        const meeting = await meetingApi.createInstantMeeting({
-          title: finalTitle,
-          allowChat: true,
-          allowScreenShare: true,
-          allowGuest: true,
-          waitingRoomEnabled,
-        });
+    if (meetingType === "scheduled") {
+      const check = validateScheduleSlot(scheduleDate, scheduleStart, scheduleEnd, isVietnamese);
+      if (!check.valid) {
+        setErrorMessage(check.message);
+        return;
+      }
 
-        onOpenChange(false);
-        if (onSuccess) onSuccess();
-        router.push(`/meeting/${meeting.meetingCode}?title=${encodeURIComponent(meeting.title)}`);
-      } else {
-        const start = new Date(Date.now() + 60 * 60 * 1000);
-        const end = new Date(Date.now() + 2 * 60 * 60 * 1000);
-
+      setIsSubmitting(true);
+      try {
         const meeting = await meetingApi.createScheduledMeeting({
           title: finalTitle,
-          scheduledStartAt: start.toISOString(),
-          scheduledEndAt: end.toISOString(),
+          scheduledStartAt: check.start.toISOString(),
+          scheduledEndAt: check.end.toISOString(),
           visibility: "LINK_ACCESS",
           waitingRoomEnabled,
           allowGuest: true,
@@ -86,8 +88,36 @@ export function CreateMeetingDialog({
 
         onOpenChange(false);
         if (onSuccess) onSuccess();
+        toast.success(isVietnamese ? "Đã đặt lịch cuộc họp mới." : "Scheduled meeting created.");
         router.push(`/meetings?created=${meeting.meetingCode}`);
+      } catch (err) {
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : isVietnamese
+            ? "Không thể đặt lịch họp."
+            : "Could not schedule meeting.";
+        setErrorMessage(msg);
+        toast.error(msg);
+      } finally {
+        setIsSubmitting(false);
       }
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const meeting = await meetingApi.createInstantMeeting({
+        title: finalTitle,
+        allowChat: true,
+        allowScreenShare: true,
+        allowGuest: true,
+        waitingRoomEnabled,
+      });
+
+      onOpenChange(false);
+      if (onSuccess) onSuccess();
+      router.push(`/meeting/${meeting.meetingCode}?title=${encodeURIComponent(meeting.title)}`);
     } catch (err) {
       const msg =
         err instanceof Error && err.message
@@ -165,6 +195,54 @@ export function CreateMeetingDialog({
               ? "Mã chuyến & đường dẫn phòng họp (vd. msp-xxx-xxx) sẽ được cấp tự động ngay khi khởi tạo."
               : "A unique meeting code and room link will be generated automatically once created."}
           </div>
+
+          {meetingType === "scheduled" && (
+            <div className="grid grid-cols-3 gap-2.5 pt-1">
+              <div>
+                <label className="font-mono text-[10px] uppercase tracking-wider text-ink-soft mb-1 block">
+                  {isVietnamese ? "Ngày họp" : "Date"}
+                </label>
+                <Input
+                  type="date"
+                  min={todayStr}
+                  value={scheduleDate}
+                  onChange={(e) => {
+                    setScheduleDate(e.target.value);
+                    setErrorMessage(null);
+                  }}
+                  className="text-xs h-9"
+                />
+              </div>
+              <div>
+                <label className="font-mono text-[10px] uppercase tracking-wider text-ink-soft mb-1 block">
+                  {isVietnamese ? "Bắt đầu" : "Start"}
+                </label>
+                <Input
+                  type="time"
+                  value={scheduleStart}
+                  onChange={(e) => {
+                    setScheduleStart(e.target.value);
+                    setErrorMessage(null);
+                  }}
+                  className="text-xs h-9"
+                />
+              </div>
+              <div>
+                <label className="font-mono text-[10px] uppercase tracking-wider text-ink-soft mb-1 block">
+                  {isVietnamese ? "Kết thúc" : "End"}
+                </label>
+                <Input
+                  type="time"
+                  value={scheduleEnd}
+                  onChange={(e) => {
+                    setScheduleEnd(e.target.value);
+                    setErrorMessage(null);
+                  }}
+                  className="text-xs h-9"
+                />
+              </div>
+            </div>
+          )}
 
           {/* Waiting Room Option */}
           <div className="bg-paper-deep/60 border border-line p-3.5 rounded-sm space-y-2">

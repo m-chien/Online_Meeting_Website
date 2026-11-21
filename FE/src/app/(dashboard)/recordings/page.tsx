@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Recording } from "@/types";
 import { useLanguage } from "@/lib/i18n";
-import { recordingsApi, ApiRecording } from "@/lib/api";
+import { getApiBaseUrl, recordingsApi, ApiRecording } from "@/lib/api";
 
 export default function RecordingsPage() {
   const { t, isVietnamese } = useLanguage();
@@ -23,6 +23,7 @@ export default function RecordingsPage() {
       .listRecordings()
       .then((res) => {
         if (res?.content && res.content.length > 0) {
+          const base = getApiBaseUrl();
           const mapped: Recording[] = res.content.map((r: ApiRecording) => ({
             id: r.id,
             meetingId: r.meetingId,
@@ -37,7 +38,7 @@ export default function RecordingsPage() {
             fileSize: r.fileSize,
             thumbnail: "",
             views: r.views,
-            downloadUrl: r.streamUrl,
+            downloadUrl: `${base}/recordings/${r.id}/stream`,
           }));
           setRecordings(mapped);
         } else {
@@ -46,6 +47,33 @@ export default function RecordingsPage() {
       })
       .catch(() => setRecordings([]));
   }, [isVietnamese]);
+
+  const handleOpenPlayer = (rec: Recording) => {
+    setSelectedRecording(rec);
+    recordingsApi
+      .getRecording(rec.id)
+      .then((updated) => {
+        if (updated) {
+          setRecordings((prev) =>
+            prev.map((item) =>
+              item.id === rec.id ? { ...item, views: updated.views } : item
+            )
+          );
+        }
+      })
+      .catch(() => {});
+  };
+
+  const handleDownloadFile = (rec: Recording) => {
+    const url = `${getApiBaseUrl()}/recordings/${rec.id}/download`;
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `meetspace-${rec.meetingId || rec.id}.webm`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast.success(isVietnamese ? "Đang tải tệp bản ghi..." : "Downloading recording...");
+  };
 
   const filtered = recordings.filter(
     (r) =>
@@ -128,7 +156,7 @@ export default function RecordingsPage() {
               className="bg-paper border border-ink rounded-sm shadow-hard overflow-hidden group flex flex-col justify-between"
             >
               <div
-                onClick={() => setSelectedRecording(rec)}
+                onClick={() => handleOpenPlayer(rec)}
                 className="relative h-44 w-full bg-room text-paper border-b border-ink overflow-hidden cursor-pointer flex items-center justify-center"
               >
                 <div className="w-12 h-12 rounded-sm bg-accent text-accent-ink border border-ink flex items-center justify-center shadow-hard-room group-hover:translate-x-[1px] group-hover:translate-y-[1px] transition-transform">
@@ -146,7 +174,7 @@ export default function RecordingsPage() {
               <div className="p-5 flex-1 flex flex-col justify-between">
                 <div>
                   <h3
-                    onClick={() => setSelectedRecording(rec)}
+                    onClick={() => handleOpenPlayer(rec)}
                     className="font-editorial text-lg font-medium text-ink group-hover:text-accent transition-colors line-clamp-1 cursor-pointer"
                   >
                     {rec.title}
@@ -185,7 +213,7 @@ export default function RecordingsPage() {
 
                     <button
                       type="button"
-                      onClick={() => setSelectedRecording(rec)}
+                      onClick={() => handleDownloadFile(rec)}
                       title={t.exportRecording}
                       className="px-2.5 py-1.5 rounded-sm border border-line bg-paper hover:border-ink text-ink-soft hover:text-ink text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
                     >

@@ -33,6 +33,7 @@ function MeetingRoomInner() {
   const [meetingMongoId, setMeetingMongoId] = React.useState<string | null>(null);
   const [participantId, setParticipantId] = React.useState<string | null>(null);
   const [joinSettled, setJoinSettled] = React.useState(false);
+  const [mediaSettled, setMediaSettled] = React.useState(false);
   const joinedKeyRef = React.useRef<string | null>(null);
 
   // Media Stream States (Real WebRTC Webcam, Mic & Screen Share)
@@ -79,6 +80,7 @@ function MeetingRoomInner() {
   const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
   const recordedChunksRef = React.useRef<Blob[]>([]);
   const recTimerRef = React.useRef<NodeJS.Timeout | null>(null);
+  const recStartedAtRef = React.useRef<number>(0);
 
   // Waiting room & boundary states
   const [isInWaitingRoom, setIsInWaitingRoom] = React.useState(false);
@@ -219,6 +221,9 @@ function MeetingRoomInner() {
   // 3. Request Real Webcam & Microphone on mount
   React.useEffect(() => {
     let active = true;
+    const settleTimer = window.setTimeout(() => {
+      if (active) setMediaSettled(true);
+    }, 1800);
 
     async function initUserMedia() {
       if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) {
@@ -227,6 +232,7 @@ function MeetingRoomInner() {
           : "This browser does not support camera/microphone access. Please use a modern Chrome, Edge, or Safari.";
         setMediaError(unsupportedMsg);
         setToastMessage(unsupportedMsg);
+        if (active) setMediaSettled(true);
         return;
       }
 
@@ -253,7 +259,9 @@ function MeetingRoomInner() {
           stream.getVideoTracks().forEach((t) => (t.enabled = false));
         }
 
+        localStreamRef.current = stream;
         setLocalStream(stream);
+        setMediaSettled(true);
         setMediaError(null);
         setToastMessage(
           isVietnamese
@@ -317,6 +325,7 @@ function MeetingRoomInner() {
 
         setMediaError(friendlyError);
         setToastMessage(friendlyError);
+        if (active) setMediaSettled(true);
       }
     }
 
@@ -324,6 +333,7 @@ function MeetingRoomInner() {
 
     return () => {
       active = false;
+      window.clearTimeout(settleTimer);
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
       if (audioContextRef.current && audioContextRef.current.state !== "closed") {
         audioContextRef.current.close().catch(() => {});
@@ -377,7 +387,7 @@ function MeetingRoomInner() {
   const stompServiceRef = React.useRef<MeetingStompService | null>(null);
 
   React.useEffect(() => {
-    if (!joinSettled || roomIssue !== "none") return;
+    if (!joinSettled || !mediaSettled || roomIssue !== "none") return;
     const targetRoomKey = meetingMongoId || roomId;
 
     const handleNewStompMessage = (msg: StompChatMessageResponse) => {
@@ -707,7 +717,7 @@ function MeetingRoomInner() {
       webrtc.destroy();
       stompService.disconnect();
     };
-  }, [roomId, meetingMongoId, displayName, participantId, joinSettled, roomIssue, isVietnamese]);
+  }, [roomId, meetingMongoId, displayName, participantId, joinSettled, mediaSettled, roomIssue, isVietnamese]);
 
   // Keep WebRTC active peer connection tracks in sync when localStream changes
   React.useEffect(() => {
@@ -1010,9 +1020,12 @@ function MeetingRoomInner() {
         recorder.onstop = async () => {
           const blob = new Blob(recordedChunksRef.current, { type: mimeType });
           const url = URL.createObjectURL(blob);
-          const durationFormatted = `${Math.floor(recDuration / 60)
+          const elapsedSecs = recStartedAtRef.current
+            ? Math.max(1, Math.round((Date.now() - recStartedAtRef.current) / 1000))
+            : 0;
+          const durationFormatted = `${Math.floor(elapsedSecs / 60)
             .toString()
-            .padStart(2, "0")}:${(recDuration % 60).toString().padStart(2, "0")}`;
+            .padStart(2, "0")}:${(elapsedSecs % 60).toString().padStart(2, "0")}`;
 
           // 1. Download file directly to user device
           const a = document.createElement("a");
@@ -1043,9 +1056,15 @@ function MeetingRoomInner() {
             );
           } catch (uploadErr) {
             console.warn("Upload recording error:", uploadErr);
+            setToastMessage(
+              isVietnamese
+                ? "Đã tải video về máy, nhưng không tải lên được kho lưu trữ máy chủ."
+                : "Downloaded locally, but failed to upload recording to server."
+            );
           }
         };
 
+        recStartedAtRef.current = Date.now();
         recorder.start(1000);
         mediaRecorderRef.current = recorder;
         setIsRecording(true);

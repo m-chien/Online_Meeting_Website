@@ -6,6 +6,14 @@ server:
 spring:
   application:
     name: meetspace-backend
+  servlet:
+    multipart:
+      max-file-size: 250MB
+      max-request-size: 260MB
+  config:
+    import:
+      - optional:classpath:application-local.yml
+      - optional:file:./application-local.yml
 
   data:
     mongodb:

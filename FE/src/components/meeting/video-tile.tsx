@@ -55,8 +55,27 @@ export function VideoTile({
             await el.play().catch(() => {});
           }
         }
+        if (el.videoWidth > 0) setHasLiveFrame(true);
       };
+
+      const handleTrackReady = () => {
+        el.srcObject = mediaStream;
+        void tryPlay();
+      };
+
+      mediaStream.addEventListener("addtrack", handleTrackReady);
+      mediaStream.getVideoTracks().forEach((vt) => {
+        vt.addEventListener("unmute", handleTrackReady);
+      });
+
       void tryPlay();
+
+      return () => {
+        mediaStream.removeEventListener("addtrack", handleTrackReady);
+        mediaStream.getVideoTracks().forEach((vt) => {
+          vt.removeEventListener("unmute", handleTrackReady);
+        });
+      };
     } else {
       el.srcObject = null;
       setHasLiveFrame(false);

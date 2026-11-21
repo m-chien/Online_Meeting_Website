@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 @Service
@@ -81,6 +82,10 @@ public class MeetingService {
     public MeetingResponse createScheduledMeeting(final String hostId, final CreateScheduledMeetingRequest request) {
         final AppUser host = userRepository.findById(hostId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", hostId));
+
+        if (request.getScheduledStartAt().isBefore(Instant.now().minus(1, ChronoUnit.MINUTES))) {
+            throw new BusinessException("INVALID_SCHEDULE_DATE", "Thời gian bắt đầu cuộc họp phải từ thời điểm hiện tại trở đi", HttpStatus.BAD_REQUEST);
+        }
 
         if (request.getScheduledEndAt().isBefore(request.getScheduledStartAt()) ||
             request.getScheduledEndAt().equals(request.getScheduledStartAt())) {
