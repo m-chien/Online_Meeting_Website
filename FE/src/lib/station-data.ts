@@ -3,7 +3,10 @@ import { Meeting } from "@/types";
 
 export interface StationMeeting extends Meeting {
   scheduledTimestamp: number;
+  scheduledEndTimestamp?: number;
   departureHHMM: string;
+  endHHMM?: string;
+  participantCount?: number;
 }
 
 function toHHMM(date: Date): string {
@@ -51,15 +54,21 @@ export function mapApiMeetingToStation(
     ? new Date(buildTodayTimestamp(fallbackOffset))
     : parsedDate;
 
+  const endDate = m.scheduledEndAt ? new Date(m.scheduledEndAt) : null;
+  const validEndDate = endDate && !Number.isNaN(endDate.getTime()) ? endDate : null;
+
   const hostName = sanitizeHostName(m.host?.fullName, index);
-  const samplePassengers = [
-    { id: "p-host", name: hostName, email: m.host?.email || "", role: "Host" as const, isMuted: false, isCameraOff: false },
-    ...(status === "in_progress"
-      ? [
-          { id: "p-2", name: "Lan Phương", email: "", role: "Participant" as const, isMuted: false, isCameraOff: false },
-          { id: "p-3", name: "Đức Huy", email: "", role: "Participant" as const, isMuted: true, isCameraOff: false },
-        ]
-      : []),
+  const realCount = typeof m.participantCount === "number" && m.participantCount > 0 ? m.participantCount : 1;
+  const participantsList = [
+    {
+      id: m.host?.id || "p-host",
+      name: hostName,
+      email: m.host?.email || "",
+      avatar: m.host?.avatarUrl,
+      role: "Host" as const,
+      isMuted: false,
+      isCameraOff: false,
+    },
   ];
 
   return {
@@ -70,14 +79,18 @@ export function mapApiMeetingToStation(
     status,
     startTime: toHHMM(validDate),
     departureHHMM: toHHMM(validDate),
+    endHHMM: validEndDate ? toHHMM(validEndDate) : undefined,
     scheduledTimestamp: validDate.getTime(),
+    scheduledEndTimestamp: validEndDate ? validEndDate.getTime() : undefined,
+    participantCount: realCount,
     duration: m.meetingType === "INSTANT" ? (isVietnamese ? "Trực tiếp" : "Live") : "45 phút",
     meetingLink: `/meeting/${m.meetingCode}`,
     host: {
       name: hostName,
       email: m.host?.email || "",
+      avatar: m.host?.avatarUrl,
     },
-    participants: samplePassengers,
+    participants: participantsList,
     type: m.meetingType === "INSTANT" ? "daily" : "review",
   } as StationMeeting;
 }

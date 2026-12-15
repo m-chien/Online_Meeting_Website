@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 public class WebRTCSignalMessage {
     /**
      * Signal types: "user-joined", "offer", "answer", "ice-candidate", "user-left",
-     * "media-state", "raise-hand", "mute-all", "kick", "room-lock"
+     * "media-state", "screen-share", "raise-hand", "mute-all", "kick", "room-lock"
      */
     private String type;
     private String senderId;
@@ -23,6 +23,7 @@ public class WebRTCSignalMessage {
     private Boolean isMuted;
     private Boolean isCameraOff;
     private Boolean isHandRaised;
+    private Boolean isScreenSharing;
     private Boolean locked;
 }
 

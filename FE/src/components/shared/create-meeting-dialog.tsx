@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { meetingApi } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+import { useActiveMeeting } from "@/lib/active-meeting";
 import { getDefaultScheduleSlot, getTodayDateInputValue, validateScheduleSlot } from "@/lib/utils";
 
 interface CreateMeetingDialogProps {
@@ -32,6 +33,7 @@ export function CreateMeetingDialog({
 }: CreateMeetingDialogProps) {
   const router = useRouter();
   const { t, isVietnamese } = useLanguage();
+  const { isBlockedFromAction, notifyBlocked } = useActiveMeeting();
   const [meetingType, setMeetingType] = React.useState<"instant" | "scheduled">("instant");
   const [title, setTitle] = React.useState("");
   const defaultSlot = React.useMemo(() => getDefaultScheduleSlot(), []);
@@ -57,6 +59,11 @@ export function CreateMeetingDialog({
 
   const handleCreateMeeting = async () => {
     setErrorMessage(null);
+    if (isBlockedFromAction()) {
+      notifyBlocked(isVietnamese);
+      onOpenChange(false);
+      return;
+    }
     const finalTitle =
       title.trim() || (isVietnamese ? "Họp trao đổi nhanh" : "Quick Collaboration Sync");
 

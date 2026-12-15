@@ -79,11 +79,16 @@ public class ParticipantService {
             displayName = user != null ? user.getFullName() : "Guest User";
         }
 
-        // If meeting was SCHEDULED and Host joins, automatically start meeting
-        if (isHost && meeting.getStatus() == MeetingStatus.SCHEDULED) {
-            meeting.setStatus(MeetingStatus.LIVE);
-            meeting.setStartedAt(Instant.now());
-            meetingRepository.save(meeting);
+        // Auto-open scheduled meeting ONLY once its scheduled start time has arrived (never early)
+        if (meeting.getStatus() == MeetingStatus.SCHEDULED) {
+            final Instant now = Instant.now();
+            if (meeting.getScheduledStartAt() == null || !now.isBefore(meeting.getScheduledStartAt())) {
+                meeting.setStatus(MeetingStatus.LIVE);
+                if (meeting.getStartedAt() == null) {
+                    meeting.setStartedAt(now);
+                }
+                meetingRepository.save(meeting);
+            }
         }
 
         // Reuse same-name active row, or claim the initial createInstantMeeting Host placeholder once
@@ -166,6 +171,20 @@ public class ParticipantService {
         participant.setStatus(ParticipantStatus.LEFT);
         participant.setLeftAt(Instant.now());
         participantRepository.save(participant);
+
+        // If nobody remains in a LIVE meeting, automatically close the room so empty rooms never linger
+        if (meeting.getStatus() == MeetingStatus.LIVE) {
+            final long remainingActive =
+                    participantRepository.countByMeetingAndStatus(meeting, ParticipantStatus.JOINED)
+                    + participantRepository.countByMeetingAndStatus(meeting, ParticipantStatus.WAITING);
+            if (remainingActive == 0) {
+                meeting.setStatus(MeetingStatus.ENDED);
+                meeting.setEndedAt(Instant.now());
+                meetingRepository.save(meeting);
+                log.info("Auto-closed empty meeting {} ({}) after last participant left.",
+                        meeting.getTitle(), meeting.getMeetingCode());
+            }
+        }
     }
 
     @Transactional(readOnly = true)
@@ -240,11 +259,29 @@ public class ParticipantService {
     }
 
     private void validateMeetingJoinable(final Meeting meeting) {
+        final Instant now = Instant.now();
         if (meeting.getStatus() == MeetingStatus.CANCELLED) {
             throw new BusinessException("MEETING_CANCELLED", "This meeting has been cancelled by the host", HttpStatus.BAD_REQUEST);
         }
         if (meeting.getStatus() == MeetingStatus.ENDED) {
             throw new BusinessException("MEETING_ENDED", "This conference call has already concluded", HttpStatus.BAD_REQUEST);
+        }
+        if (meeting.getScheduledEndAt() != null && !now.isBefore(meeting.getScheduledEndAt())) {
+            meeting.setStatus(MeetingStatus.ENDED);
+            if (meeting.getEndedAt() == null) {
+                meeting.setEndedAt(meeting.getScheduledEndAt());
+            }
+            meetingRepository.save(meeting);
+            throw new BusinessException("MEETING_ENDED", "Cuộc họp đã hết thời gian đặt lịch và tự động đóng.", HttpStatus.BAD_REQUEST);
+        }
+        if (meeting.getStatus() == MeetingStatus.SCHEDULED
+                && meeting.getScheduledStartAt() != null
+                && now.isBefore(meeting.getScheduledStartAt())) {
+            throw new BusinessException(
+                    "MEETING_NOT_STARTED",
+                    "Phòng họp chưa tới giờ mở. Phòng sẽ tự động mở lúc " + meeting.getScheduledStartAt(),
+                    HttpStatus.BAD_REQUEST
+            );
         }
     }
 

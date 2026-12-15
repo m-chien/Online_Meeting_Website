@@ -1,16 +1,18 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion, useMotionValue, useSpring } from "motion/react";
 import NumberFlow from "@number-flow/react";
-import { Copy, Check, Clock, Users, DoorOpen, Video } from "lucide-react";
+import { Copy, Check, Clock, Users, Video, Lock } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { VoiceWaveBars } from "@/components/ui/brand-icons";
 import { StationMeeting } from "@/lib/station-data";
 import { useMotionBudget } from "@/lib/motion";
-import { cn, getInitials } from "@/lib/utils";
+import { useActiveMeeting } from "@/lib/active-meeting";
+import { cn, getInitials, normalizeRoomCode } from "@/lib/utils";
 
 interface RoomDoorplateCardProps {
   meeting: StationMeeting;
@@ -61,8 +63,16 @@ export function RoomDoorplateCard({
   onHoverChange,
   onCopyLink,
 }: RoomDoorplateCardProps) {
+  const router = useRouter();
   const budget = useMotionBudget();
+  const { activeMeeting, isBlockedFromAction, notifyBlocked } = useActiveMeeting();
   const [hovered, setHovered] = React.useState(false);
+
+  const isCurrentActiveRoom = Boolean(
+    activeMeeting &&
+      normalizeRoomCode(activeMeeting.roomId).toLowerCase() ===
+        normalizeRoomCode(meeting.roomId).toLowerCase()
+  );
 
   const rawRx = useMotionValue(0);
   const rawRy = useMotionValue(0);
@@ -234,12 +244,13 @@ export function RoomDoorplateCard({
                   <Clock className="w-3.5 h-3.5 text-ink-soft" />
                   <span className="font-semibold text-ink tabular-nums">
                     {meeting.departureHHMM}
+                    {meeting.endHHMM ? ` – ${meeting.endHHMM}` : ""}
                   </span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Users className="w-3.5 h-3.5 text-accent" />
                   <span className="font-semibold text-ink tabular-nums">
-                    <NumberFlow value={meeting.participants.length} />
+                    <NumberFlow value={meeting.participantCount ?? meeting.participants.length} />
                   </span>
                 </span>
               </div>
@@ -282,32 +293,81 @@ export function RoomDoorplateCard({
               </span>
             </div>
 
-            <Link href={`/join?room=${encodeURIComponent(meeting.roomId)}`} className="shrink-0">
+            {isUpcoming ? (
               <Button
+                type="button"
                 size="sm"
-                variant={isLive ? "live" : isUpcoming ? "accent" : "outline"}
-                className="h-8 px-3.5 text-xs gap-1.5"
+                variant="outline"
+                onClick={() =>
+                  toast.info(
+                    isVietnamese
+                      ? `Phòng "${meeting.title}" chưa tới giờ mở`
+                      : `"${meeting.title}" has not opened yet`,
+                    {
+                      description: isVietnamese
+                        ? `Hệ thống sẽ tự động mở phòng vào lúc ${meeting.departureHHMM}${
+                            meeting.endHHMM ? ` và tự đóng lúc ${meeting.endHHMM}` : ""
+                          }.`
+                        : `This room will open automatically at ${meeting.departureHHMM}${
+                            meeting.endHHMM ? ` and close at ${meeting.endHHMM}` : ""
+                          }.`,
+                    }
+                  )
+                }
+                className="h-8 px-3 text-xs gap-1.5 shrink-0 text-ink-soft"
               >
-                {isLive ? (
-                  <Video className="w-3.5 h-3.5" />
+                <Clock className="w-3.5 h-3.5 text-accent" />
+                <span>
+                  {isVietnamese ? `Mở lúc ${meeting.departureHHMM}` : `Opens ${meeting.departureHHMM}`}
+                </span>
+              </Button>
+            ) : isCurrentActiveRoom ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="live"
+                onClick={() =>
+                  router.push(
+                    `/meeting/${encodeURIComponent(meeting.roomId)}?title=${encodeURIComponent(
+                      meeting.title
+                    )}`
+                  )
+                }
+                className="h-8 px-3.5 text-xs gap-1.5 shrink-0"
+              >
+                <Video className="w-3.5 h-3.5" />
+                <span>{isVietnamese ? "Quay lại phòng" : "Return"}</span>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                variant={isBlockedFromAction(meeting.roomId) ? "outline" : isLive ? "live" : "outline"}
+                onClick={() => {
+                  if (isBlockedFromAction(meeting.roomId)) {
+                    notifyBlocked(isVietnamese);
+                    return;
+                  }
+                  router.push(`/join?room=${encodeURIComponent(meeting.roomId)}`);
+                }}
+                className="h-8 px-3.5 text-xs gap-1.5 shrink-0"
+              >
+                {isBlockedFromAction(meeting.roomId) ? (
+                  <Lock className="w-3.5 h-3.5 text-ink-soft" />
                 ) : (
-                  <DoorOpen className="w-3.5 h-3.5" />
+                  <Video className="w-3.5 h-3.5" />
                 )}
                 <span>
                   {isLive
                     ? isVietnamese
                       ? "Vào phòng"
                       : "Join live"
-                    : isUpcoming
-                    ? isVietnamese
-                      ? "Mở cửa"
-                      : "Open room"
                     : isVietnamese
-                    ? "Xem lại"
-                    : "Revisit"}
+                    ? "Đã đóng"
+                    : "Closed"}
                 </span>
               </Button>
-            </Link>
+            )}
           </div>
         </div>
       </div>

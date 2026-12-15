@@ -10,6 +10,7 @@ import org.springframework.data.mongodb.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -23,6 +24,10 @@ public interface MeetingRepository extends MongoRepository<Meeting, String> {
 
     Page<Meeting> findByStatus(MeetingStatus status, Pageable pageable);
 
+    List<Meeting> findByStatus(MeetingStatus status);
+
+    List<Meeting> findByStatusIn(Collection<MeetingStatus> statuses);
+
     @Query("{ 'status': ?0, $or: [ { 'title': { $regex: ?1, $options: 'i' } }, { 'meetingCode': { $regex: ?1, $options: 'i' } } ] }")
     Page<Meeting> findByStatusAndKeyword(MeetingStatus status, String keyword, Pageable pageable);
 
@@ -30,6 +35,8 @@ public interface MeetingRepository extends MongoRepository<Meeting, String> {
     Page<Meeting> findByKeyword(String keyword, Pageable pageable);
 
     Page<Meeting> findByHost(AppUser host, Pageable pageable);
+
+    List<Meeting> findByHost(AppUser host);
 
     Page<Meeting> findByHostAndStatusIn(AppUser host, Collection<MeetingStatus> statuses, Pageable pageable);
 }

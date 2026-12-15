@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { authApi } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+import { useActiveMeeting } from "@/lib/active-meeting";
 import { normalizeRoomCode } from "@/lib/utils";
 
 interface JoinMeetingDialogProps {
@@ -29,6 +30,7 @@ export function JoinMeetingDialog({
 }: JoinMeetingDialogProps) {
   const router = useRouter();
   const { t, isVietnamese } = useLanguage();
+  const { isBlockedFromAction, notifyBlocked } = useActiveMeeting();
   const [meetingCode, setMeetingCode] = React.useState("");
   const [displayName, setDisplayName] = React.useState("");
   const [micOn, setMicOn] = React.useState(true);
@@ -60,6 +62,16 @@ export function JoinMeetingDialog({
         isVietnamese
           ? "Vui lòng nhập mã cuộc họp hoặc dán liên kết."
           : "Please enter a valid meeting code or link."
+      );
+      return;
+    }
+
+    if (isBlockedFromAction(code)) {
+      notifyBlocked(isVietnamese);
+      setError(
+        isVietnamese
+          ? "Bạn đang ở trong một phòng họp khác. Hãy kết thúc phòng hiện tại trước."
+          : "You are already in another active meeting. End or leave it first."
       );
       return;
     }

@@ -7,6 +7,9 @@ import { MobileNavigation } from "@/components/layout/mobile-navigation";
 import { CommandPalette } from "@/components/layout/command-palette";
 import { CreateMeetingDialog } from "@/components/shared/create-meeting-dialog";
 import { JoinMeetingDialog } from "@/components/shared/join-meeting-dialog";
+import { ActiveMeetingWidget } from "@/components/shared/active-meeting-widget";
+import { useActiveMeeting } from "@/lib/active-meeting";
+import { useLanguage } from "@/lib/i18n";
 
 export default function DashboardLayout({
   children,
@@ -16,6 +19,24 @@ export default function DashboardLayout({
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [cmdCreateOpen, setCmdCreateOpen] = React.useState(false);
   const [cmdJoinOpen, setCmdJoinOpen] = React.useState(false);
+  const { isBlockedFromAction, notifyBlocked } = useActiveMeeting();
+  const { isVietnamese } = useLanguage();
+
+  const handleOpenCreate = () => {
+    if (isBlockedFromAction()) {
+      notifyBlocked(isVietnamese);
+      return;
+    }
+    setCmdCreateOpen(true);
+  };
+
+  const handleOpenJoin = () => {
+    if (isBlockedFromAction()) {
+      notifyBlocked(isVietnamese);
+      return;
+    }
+    setCmdJoinOpen(true);
+  };
 
   return (
     <div className="flex h-screen w-full overflow-hidden studio-canvas text-ink">
@@ -43,9 +64,12 @@ export default function DashboardLayout({
 
       {/* Global Command Palette (Cmd+K / "/") */}
       <CommandPalette
-        onOpenCreate={() => setCmdCreateOpen(true)}
-        onOpenJoin={() => setCmdJoinOpen(true)}
+        onOpenCreate={handleOpenCreate}
+        onOpenJoin={handleOpenJoin}
       />
+
+      {/* Persistent Active Meeting Floating Mini-Window when minimized via Back arrow */}
+      <ActiveMeetingWidget />
 
       <CreateMeetingDialog open={cmdCreateOpen} onOpenChange={setCmdCreateOpen} />
       <JoinMeetingDialog open={cmdJoinOpen} onOpenChange={setCmdJoinOpen} />

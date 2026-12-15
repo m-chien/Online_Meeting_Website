@@ -15,6 +15,7 @@ interface VideoGridProps {
   screenSharerName?: string;
   localStream?: MediaStream | null;
   screenStream?: MediaStream | null;
+  remoteScreenSharer?: { peerId: string; name: string } | null;
   remoteStreams?: Record<string, MediaStream>;
 }
 
@@ -27,16 +28,64 @@ export function VideoGrid({
   screenSharerName,
   localStream,
   screenStream,
+  remoteScreenSharer,
   remoteStreams,
 }: VideoGridProps) {
   const { t, isVietnamese } = useLanguage();
   const screenVideoRef = React.useRef<HTMLVideoElement | null>(null);
 
+  const remoteSharedStream = React.useMemo(() => {
+    if (!remoteScreenSharer || !remoteStreams) return null;
+    return (
+      remoteStreams[remoteScreenSharer.peerId] ||
+      remoteStreams[remoteScreenSharer.name] ||
+      null
+    );
+  }, [remoteScreenSharer, remoteStreams]);
+
+  const activeScreenStream = isScreenSharing && screenStream ? screenStream : remoteSharedStream;
+  const activePresenterName = isScreenSharing
+    ? screenSharerName
+    : remoteScreenSharer?.name || screenSharerName;
+  const showScreenStage = Boolean(isScreenSharing || remoteScreenSharer);
+
   React.useEffect(() => {
-    if (screenVideoRef.current && screenStream) {
-      screenVideoRef.current.srcObject = screenStream;
+    const el = screenVideoRef.current;
+    if (!el) return;
+
+    if (activeScreenStream) {
+      el.srcObject = activeScreenStream;
+      el.muted = true;
+      const tryPlay = async () => {
+        try {
+          await el.play();
+        } catch {
+          // Ignore muted autoplay race
+        }
+      };
+
+      const handleTrackReady = () => {
+        el.srcObject = activeScreenStream;
+        void tryPlay();
+      };
+
+      activeScreenStream.addEventListener("addtrack", handleTrackReady);
+      activeScreenStream.getVideoTracks().forEach((vt) => {
+        vt.addEventListener("unmute", handleTrackReady);
+      });
+
+      void tryPlay();
+
+      return () => {
+        activeScreenStream.removeEventListener("addtrack", handleTrackReady);
+        activeScreenStream.getVideoTracks().forEach((vt) => {
+          vt.removeEventListener("unmute", handleTrackReady);
+        });
+      };
+    } else {
+      el.srcObject = null;
     }
-  }, [screenStream]);
+  }, [activeScreenStream]);
 
   const getParticipantStream = (p: Participant) => {
     if (p.id === "user-current") return localStream;
@@ -52,43 +101,46 @@ export function VideoGrid({
     (p) => p.id !== pinnedParticipant?.id
   );
 
-  if (isScreenSharing) {
+  if (showScreenStage) {
     return (
       <div className="flex-1 flex flex-col lg:flex-row gap-4 p-4 sm:p-5 min-h-0 overflow-hidden">
-        {/* Main Screen Share Preview */}
-        <div className="flex-1 relative rounded-xl bg-room-soft border border-white/10 flex flex-col justify-between p-4 overflow-hidden">
-          <div className="relative z-10 flex items-center justify-between">
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-sm text-white text-xs">
-              <Monitor className="w-4 h-4 text-moss" />
-              <span className="font-semibold">
-                {screenSharerName || (isVietnamese ? "Thành viên" : "Presenter")}
+        {/* Main Screen Share Stage */}
+        <div className="flex-1 relative rounded-2xl bg-paper-deep border border-line flex flex-col justify-between p-4 overflow-hidden shadow-xs min-h-[260px]">
+          <div className="relative z-10 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-paper/95 border border-line text-ink text-xs shadow-xs">
+              <Monitor className="w-4 h-4 text-accent" />
+              <span className="font-bold">
+                {activePresenterName || (isVietnamese ? "Thành viên" : "Presenter")}
               </span>
-              <span className="text-white/70">{t.isSharingScreen}</span>
+              <span className="text-ink-soft">{t.isSharingScreen}</span>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-sm text-white/85 text-[11px] font-mono">
+            <span className="px-2.5 py-1 rounded-full bg-coral-soft border border-coral/30 text-[#A34B42] dark:text-[#E59990] text-[11px] font-mono font-semibold">
               {isVietnamese ? "Trực tiếp HD" : "Live HD"}
             </span>
           </div>
 
-          {screenStream ? (
-            <div className="absolute inset-0 flex items-center justify-center bg-black z-0">
+          {activeScreenStream ? (
+            <div className="absolute inset-0 flex items-center justify-center bg-[#1B1715] z-0">
               <video
                 ref={screenVideoRef}
                 autoPlay
                 playsInline
+                muted
                 className="w-full h-full object-contain"
               />
             </div>
           ) : (
             <div className="absolute inset-0 flex items-center justify-center p-8 z-0">
-              <div className="w-full max-w-xl bg-room text-white rounded-2xl border border-white/15 p-6 space-y-2.5 text-center">
-                <h4 className="text-lg font-semibold">
-                  {isVietnamese ? "Chia sẻ màn hình cuộc họp" : "Live screen sharing"}
-                </h4>
-                <p className="text-xs text-white/65 leading-relaxed">
+              <div className="w-full max-w-xl bg-paper text-ink rounded-2xl border border-line p-6 space-y-2.5 text-center shadow-sm">
+                <h4 className="text-base font-bold">
                   {isVietnamese
-                    ? "Hình ảnh và âm thanh được truyền trực tiếp qua kết nối WebRTC độ trễ thấp."
-                    : "Direct real-time WebRTC screen sharing and audio streaming."}
+                    ? "Đang nhận luồng chia sẻ màn hình..."
+                    : "Connecting to shared screen..."}
+                </h4>
+                <p className="text-xs text-ink-soft leading-relaxed">
+                  {isVietnamese
+                    ? "Màn hình trình chiếu sẽ hiển thị ngay khi kết nối WebRTC đồng bộ xong."
+                    : "The presented screen will appear as soon as WebRTC video frames arrive."}
                 </p>
               </div>
             </div>
@@ -99,7 +151,7 @@ export function VideoGrid({
               type="button"
               onClick={() => screenVideoRef.current?.requestFullscreen?.()}
               aria-label="Toàn màn hình"
-              className="p-2 rounded-lg bg-black/60 backdrop-blur-sm text-white hover:bg-black/80 transition-colors cursor-pointer"
+              className="p-2 rounded-xl bg-paper/90 border border-line text-ink hover:bg-paper transition-colors cursor-pointer shadow-xs"
             >
               <Maximize2 className="w-4 h-4" />
             </button>
@@ -110,12 +162,18 @@ export function VideoGrid({
         <div className="w-full lg:w-64 flex lg:flex-col gap-3 overflow-x-auto lg:overflow-y-auto shrink-0 max-h-48 lg:max-h-full">
           {participants.map((p) => {
             const isSelf = p.id === "user-current";
+            const isRemotePresenter =
+              !isSelf &&
+              Boolean(remoteScreenSharer) &&
+              (p.id === remoteScreenSharer?.peerId ||
+                Boolean(remoteScreenSharer?.name && p.name === remoteScreenSharer.name));
             return (
               <div key={p.id} className="min-w-[160px] lg:min-w-0 h-32 lg:h-36">
                 <VideoTile
                   participant={p}
                   isSelf={isSelf}
                   mediaStream={getParticipantStream(p)}
+                  hideVideo={isRemotePresenter}
                   isPinned={p.id === pinnedId}
                   onPin={() => onPin(p.id)}
                 />

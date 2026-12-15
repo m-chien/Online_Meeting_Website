@@ -72,14 +72,7 @@ export default function LoginPage() {
           </div>
         </Link>
 
-        {/* Subtle Architectural Room Plan Accent */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-14 top-1/2 -translate-y-1/2 w-52 h-64 rounded-3xl border-2 border-accent/20 bg-paper/30 flex items-center justify-center"
-        >
-          <div className="w-24 h-36 rounded-2xl border border-dashed border-accent/30 bg-paper/45" />
-        </div>
-
+        {/* Clean Pistachio Architectural Blueprint Accent */}
         <div className="relative z-10 space-y-6 max-w-sm">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-paper border border-line text-xs font-semibold text-accent">
             <span className="w-2 h-2 rounded-full bg-moss tally-ready" />

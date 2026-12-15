@@ -17,6 +17,7 @@ import { CreateMeetingDialog } from "@/components/shared/create-meeting-dialog";
 import { JoinMeetingDialog } from "@/components/shared/join-meeting-dialog";
 import { useLanguage } from "@/lib/i18n";
 import { useAppTheme } from "@/lib/theme";
+import { useActiveMeeting } from "@/lib/active-meeting";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,6 +40,23 @@ export function AppHeader({
   const [joinOpen, setJoinOpen] = React.useState(false);
   const { language, setLanguage, t, isVietnamese } = useLanguage();
   const { effectiveTheme, togglePaperRoom } = useAppTheme();
+  const { isBlockedFromAction, notifyBlocked } = useActiveMeeting();
+
+  const handleOpenJoin = () => {
+    if (isBlockedFromAction()) {
+      notifyBlocked(isVietnamese);
+      return;
+    }
+    setJoinOpen(true);
+  };
+
+  const handleOpenCreate = () => {
+    if (isBlockedFromAction()) {
+      notifyBlocked(isVietnamese);
+      return;
+    }
+    setCreateOpen(true);
+  };
 
   const openCommandPalette = () => {
     if (typeof window !== "undefined") {
@@ -154,7 +172,7 @@ export function AppHeader({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setJoinOpen(true)}
+            onClick={handleOpenJoin}
             className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 text-xs"
           >
             <LogIn className="w-3.5 h-3.5 text-accent" strokeWidth={2} />
@@ -164,7 +182,7 @@ export function AppHeader({
           <Button
             variant="default"
             size="sm"
-            onClick={() => setCreateOpen(true)}
+            onClick={handleOpenCreate}
             className="inline-flex items-center gap-1.5 h-9 px-4 text-xs"
           >
             <Plus className="w-4 h-4" strokeWidth={2.25} />

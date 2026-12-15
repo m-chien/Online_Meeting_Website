@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Mic,
   MicOff,
@@ -11,11 +11,14 @@ import {
   PhoneOff,
   Maximize2,
   Radio,
+  Clock,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { VoiceWaveBars } from "@/components/ui/brand-icons";
 import { Meeting } from "@/types";
 import { useLanguage } from "@/lib/i18n";
+import { useActiveMeeting } from "@/lib/active-meeting";
 import { getInitials } from "@/lib/utils";
 
 interface FeaturedMeetingCardProps {
@@ -24,7 +27,9 @@ interface FeaturedMeetingCardProps {
 }
 
 export function FeaturedMeetingCard({ meeting, onCreateMeeting }: FeaturedMeetingCardProps) {
+  const router = useRouter();
   const { t, isVietnamese } = useLanguage();
+  const { isBlockedFromAction, notifyBlocked } = useActiveMeeting();
   const [isMuted, setIsMuted] = React.useState(false);
   const [isVideoOff, setIsVideoOff] = React.useState(false);
   const [isSharing, setIsSharing] = React.useState(false);
@@ -129,12 +134,41 @@ export function FeaturedMeetingCard({ meeting, onCreateMeeting }: FeaturedMeetin
           </div>
         </div>
 
-        <Link href={`/meeting/${meeting.roomId}`}>
-          <Button variant="live" size="sm" className="gap-1.5 text-xs">
+        {meeting.status === "upcoming" ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              toast.info(
+                isVietnamese
+                  ? `Phòng "${meeting.title}" chưa tới giờ mở.`
+                  : `"${meeting.title}" hasn't started yet.`
+              )
+            }
+            className="gap-1.5 text-xs"
+          >
+            <Clock className="w-3.5 h-3.5 text-accent" />
+            <span>{isVietnamese ? "Chưa tới giờ mở" : "Not open yet"}</span>
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="live"
+            size="sm"
+            onClick={() => {
+              if (isBlockedFromAction(meeting.roomId)) {
+                notifyBlocked(isVietnamese);
+                return;
+              }
+              router.push(`/meeting/${encodeURIComponent(meeting.roomId)}`);
+            }}
+            className="gap-1.5 text-xs"
+          >
             <span>{isVietnamese ? "Vào phòng ngay" : "Open room"}</span>
             <Maximize2 className="w-3.5 h-3.5" />
           </Button>
-        </Link>
+        )}
       </div>
 
       {/* Active Speaker Pill */}

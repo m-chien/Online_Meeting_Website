@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import NumberFlow from "@number-flow/react";
 import {
@@ -13,6 +14,10 @@ import {
   List,
   Video,
   DoorOpen,
+  Clock,
+  History,
+  PhoneOff,
+  ArrowUpRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -25,19 +30,27 @@ import { DayTimelineRuler } from "@/components/studio/day-timeline-ruler";
 import { RoomDoorplateCard } from "@/components/studio/room-doorplate-card";
 import { StationMeeting, mapApiMeetingToStation } from "@/lib/station-data";
 import { EDITORIAL_SPRING, TRANSITION_MICRO, useMotionBudget } from "@/lib/motion";
-import { getInitials, cn } from "@/lib/utils";
+import { useActiveMeeting } from "@/lib/active-meeting";
+import { getInitials, cn, normalizeRoomCode } from "@/lib/utils";
 import { meetingApi, ApiMeeting } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 
 export default function MeetingsPage() {
+  const router = useRouter();
   const { t, isVietnamese } = useLanguage();
   const budget = useMotionBudget();
+  const {
+    activeMeeting,
+    isBlockedFromAction,
+    notifyBlocked,
+    endOrLeaveActiveMeeting,
+  } = useActiveMeeting();
 
   const collectionRef = React.useRef<HTMLDivElement | null>(null);
   const flipStateRef = React.useRef<unknown>(null);
 
   const [search, setSearch] = React.useState("");
-  const [tab, setTab] = React.useState<"all" | "in_progress" | "upcoming" | "completed">("all");
+  const [tab, setTab] = React.useState<"all" | "in_progress" | "upcoming">("all");
   const [viewMode, setViewMode] = React.useState<"cards" | "table">("cards");
   const [createOpen, setCreateOpen] = React.useState(false);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
@@ -47,11 +60,26 @@ export default function MeetingsPage() {
   const [isDbConnected, setIsDbConnected] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(true);
 
+  const filterWithinNext24Hours = React.useCallback((rawList: ApiMeeting[]) => {
+    const now = Date.now();
+    const limit24h = now + 24 * 60 * 60 * 1000;
+    const pastGrace = now - 10 * 60 * 1000;
+    return rawList.filter((m) => {
+      if (m.status === "ENDED" || m.status === "CANCELLED") return false;
+      if (m.status === "LIVE") return true;
+      if (m.status === "SCHEDULED" && m.scheduledStartAt) {
+        const ts = new Date(m.scheduledStartAt).getTime();
+        return !Number.isNaN(ts) && ts >= pastGrace && ts <= limit24h;
+      }
+      return false;
+    });
+  }, []);
+
   const fetchMeetings = React.useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await meetingApi.getMeetings({ size: 50 });
-      const list = res?.content || [];
+      const res = await meetingApi.getMeetings({ size: 50, scope: "mine24h" });
+      const list = filterWithinNext24Hours(res?.content || []);
       setMeetings(
         list.map((m: ApiMeeting, index: number) =>
           mapApiMeetingToStation(m, index, isVietnamese)
@@ -64,34 +92,49 @@ export default function MeetingsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [isVietnamese]);
+  }, [isVietnamese, filterWithinNext24Hours]);
 
   React.useEffect(() => {
     let active = true;
-    meetingApi
-      .getMeetings({ size: 50 })
-      .then((res) => {
-        if (!active) return;
-        const list = res?.content || [];
-        setMeetings(
-          list.map((m: ApiMeeting, index: number) =>
-            mapApiMeetingToStation(m, index, isVietnamese)
-          )
-        );
-        setIsDbConnected(true);
-      })
-      .catch(() => {
-        if (!active) return;
-        setMeetings([]);
-        setIsDbConnected(false);
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
+    const load = () => {
+      meetingApi
+        .getMeetings({ size: 50, scope: "mine24h" })
+        .then((res) => {
+          if (!active) return;
+          const list = filterWithinNext24Hours(res?.content || []);
+          setMeetings(
+            list.map((m: ApiMeeting, index: number) =>
+              mapApiMeetingToStation(m, index, isVietnamese)
+            )
+          );
+          setIsDbConnected(true);
+        })
+        .catch(() => {
+          if (!active) return;
+          setMeetings([]);
+          setIsDbConnected(false);
+        })
+        .finally(() => {
+          if (active) setIsLoading(false);
+        });
+    };
+
+    load();
+    // Auto-refresh every 20s so scheduled meetings automatically turn LIVE when their time arrives
+    const timer = window.setInterval(load, 20_000);
     return () => {
       active = false;
+      window.clearInterval(timer);
     };
-  }, [isVietnamese]);
+  }, [isVietnamese, filterWithinNext24Hours]);
+
+  const handleOpenCreateNew = () => {
+    if (isBlockedFromAction()) {
+      notifyBlocked(isVietnamese);
+      return;
+    }
+    setCreateOpen(true);
+  };
 
   // GSAP Flip morph between Room Doorplate Grid <-> Schedule Table
   const switchViewMode = React.useCallback(
@@ -204,6 +247,66 @@ export default function MeetingsPage() {
 
   return (
     <div className="px-4 md:px-8 py-6 max-w-7xl mx-auto space-y-6">
+      {/* Inline Active Minimized Meeting Banner */}
+      {activeMeeting?.minimized && (
+        <div className="rounded-2xl bg-coral-soft border border-coral/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-3 h-3 rounded-full bg-coral animate-led-breathe shrink-0" />
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-ink truncate">
+                {isVietnamese
+                  ? `Bạn đang trong cuộc họp: ${activeMeeting.title} (${activeMeeting.roomId})`
+                  : `You are currently in: ${activeMeeting.title} (${activeMeeting.roomId})`}
+              </p>
+              <p className="text-xs text-ink-soft">
+                {isVietnamese
+                  ? "Bạn tạm thời không thể tạo cuộc họp mới hoặc vào phòng khác cho tới khi kết thúc phòng này."
+                  : "Creating or joining another meeting is paused until you end or leave this room."}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              size="sm"
+              variant="accent"
+              onClick={() =>
+                router.push(
+                  `/meeting/${encodeURIComponent(activeMeeting.roomId)}?title=${encodeURIComponent(
+                    activeMeeting.title
+                  )}`
+                )
+              }
+              className="h-9 text-xs gap-1.5"
+            >
+              <span>{isVietnamese ? "Quay lại phòng" : "Return to room"}</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="live"
+              onClick={async () => {
+                await endOrLeaveActiveMeeting();
+                void fetchMeetings();
+              }}
+              className="h-9 text-xs gap-1.5"
+            >
+              <PhoneOff className="w-3.5 h-3.5" />
+              <span>
+                {activeMeeting.isHost
+                  ? isVietnamese
+                    ? "Đóng phòng"
+                    : "End room"
+                  : isVietnamese
+                  ? "Rời phòng"
+                  : "Leave"}
+              </span>
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* 1. Architectural Conference Room Floorplan Hero */}
       <ConferenceRoomStage
         spotlight={spotlightMeeting}
@@ -213,7 +316,7 @@ export default function MeetingsPage() {
         isDbConnected={isDbConnected}
         dbBadgeLabel={t.dbConnectedBadge}
         onRefresh={fetchMeetings}
-        onCreateNew={() => setCreateOpen(true)}
+        onCreateNew={handleOpenCreateNew}
       />
 
       {/* 2. Interactive 24-Hour Day Timeline Ruler (2-Way Sync with Cards Below) */}
@@ -248,10 +351,9 @@ export default function MeetingsPage() {
             className="flex items-center gap-1 bg-paper-deep p-1 rounded-xl border border-line shrink-0"
           >
             {[
-              { id: "all" as const, label: isVietnamese ? "Tất cả" : "All", count: counts.all, dot: "bg-ink" },
+              { id: "all" as const, label: isVietnamese ? "24h tới" : "Next 24h", count: counts.all, dot: "bg-ink" },
               { id: "in_progress" as const, label: isVietnamese ? "Đang họp" : "In session", count: counts.in_progress, dot: "bg-coral" },
-              { id: "upcoming" as const, label: isVietnamese ? "Sắp tới" : "Scheduled", count: counts.upcoming, dot: "bg-accent" },
-              { id: "completed" as const, label: isVietnamese ? "Đã kết thúc" : "Ended", count: counts.completed, dot: "bg-brass" },
+              { id: "upcoming" as const, label: isVietnamese ? "Sắp mở" : "Scheduled", count: counts.upcoming, dot: "bg-accent" },
             ].map((item) => {
               const active = tab === item.id;
               return (
@@ -293,6 +395,14 @@ export default function MeetingsPage() {
               );
             })}
           </div>
+
+          <Link
+            href="/history"
+            className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-line bg-paper hover:bg-paper-deep text-xs font-medium text-ink-soft hover:text-ink transition-colors shrink-0"
+          >
+            <History className="w-3.5 h-3.5 text-accent" />
+            <span>{isVietnamese ? "Lịch sử cũ" : "Past history"}</span>
+          </Link>
 
           {/* GSAP Flip Grid <-> Table Switcher */}
           <div className="hidden sm:flex items-center gap-1 bg-paper-deep p-1 rounded-xl border border-line shrink-0">
@@ -356,8 +466,8 @@ export default function MeetingsPage() {
                   ? "Không tìm thấy phòng họp phù hợp"
                   : "No matching meeting rooms found"
                 : isVietnamese
-                ? "Hôm nay chưa có phòng họp nào"
-                : "No meetings scheduled today"}
+                ? "Không có cuộc họp nào trong 24 giờ tới"
+                : "No meetings in the next 24 hours"}
             </h3>
             <p className="text-sm text-ink-soft max-w-sm mx-auto">
               {search.trim() || tab !== "all"
@@ -365,8 +475,8 @@ export default function MeetingsPage() {
                   ? "Thử xóa bộ lọc hoặc tìm kiếm với từ khóa khác."
                   : "Try clearing filters or searching with different keywords."
                 : isVietnamese
-                ? "Mở một phòng họp mới để bắt đầu trao đổi cùng nhóm ngay nhé."
-                : "Open a new room to start collaborating with your team."}
+                ? "Chỉ các cuộc họp của bạn đang diễn ra hoặc sắp mở trong 24 giờ tới mới hiện tại đây. Các cuộc họp cũ nằm trong mục Lịch sử họp."
+                : "Only your live and upcoming meetings within the next 24 hours appear here. Past calls are in Meeting History."}
             </p>
             <div className="pt-2 flex items-center justify-center gap-2.5">
               {(search.trim() || tab !== "all") && (
@@ -381,7 +491,7 @@ export default function MeetingsPage() {
                   {isVietnamese ? "Xóa bộ lọc" : "Clear filters"}
                 </Button>
               )}
-              <Button variant="accent" size="sm" onClick={() => setCreateOpen(true)}>
+              <Button variant="accent" size="sm" onClick={handleOpenCreateNew}>
                 <Plus className="w-4 h-4" />
                 <span>{isVietnamese ? "Mở phòng mới" : "New meeting"}</span>
               </Button>
@@ -504,16 +614,51 @@ export default function MeetingsPage() {
                                 <Copy className="w-3.5 h-3.5" />
                               )}
                             </button>
-                            <Link href={`/join?room=${encodeURIComponent(m.roomId)}`}>
+                            {m.status === "upcoming" ? (
                               <Button
+                                type="button"
                                 size="sm"
-                                variant={m.status === "in_progress" ? "live" : "accent"}
+                                variant="outline"
+                                onClick={() =>
+                                  toast.info(
+                                    isVietnamese
+                                      ? `Phòng sẽ tự động mở lúc ${m.departureHHMM}`
+                                      : `Opens automatically at ${m.departureHHMM}`
+                                  )
+                                }
+                                className="h-7 px-2.5 text-xs gap-1 text-ink-soft"
+                              >
+                                <Clock className="w-3 h-3 text-accent" />
+                                <span>{m.departureHHMM}</span>
+                              </Button>
+                            ) : (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="live"
+                                onClick={() => {
+                                  const isSameActive =
+                                    activeMeeting &&
+                                    normalizeRoomCode(activeMeeting.roomId).toLowerCase() ===
+                                      normalizeRoomCode(m.roomId).toLowerCase();
+                                  if (isSameActive) {
+                                    router.push(
+                                      `/meeting/${encodeURIComponent(m.roomId)}?title=${encodeURIComponent(m.title)}`
+                                    );
+                                    return;
+                                  }
+                                  if (isBlockedFromAction(m.roomId)) {
+                                    notifyBlocked(isVietnamese);
+                                    return;
+                                  }
+                                  router.push(`/join?room=${encodeURIComponent(m.roomId)}`);
+                                }}
                                 className="h-7 px-3 text-xs gap-1"
                               >
                                 <Video className="w-3 h-3" />
                                 <span>{isVietnamese ? "Vào" : "Join"}</span>
                               </Button>
-                            </Link>
+                            )}
                           </div>
                         </td>
                       </tr>

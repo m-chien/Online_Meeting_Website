@@ -4,6 +4,7 @@ import { Toaster } from "sonner";
 import "./globals.css";
 import { LanguageProvider } from "@/lib/i18n";
 import { ThemeProvider } from "@/lib/theme";
+import { ActiveMeetingProvider } from "@/lib/active-meeting";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
@@ -65,7 +66,9 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col bg-canvas text-ink selection:bg-accent/15 selection:text-ink">
         <ThemeProvider>
           <LanguageProvider>
-            {children}
+            <ActiveMeetingProvider>
+              {children}
+            </ActiveMeetingProvider>
             <Toaster
               position="bottom-right"
               toastOptions={{

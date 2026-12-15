@@ -12,10 +12,13 @@ export interface WebRTCSignal {
     | "ice-candidate"
     | "user-left"
     | "media-state"
+    | "screen-share"
+    | "screen-share-stop"
     | "raise-hand"
     | "mute-all"
     | "kick"
-    | "room-lock";
+    | "room-lock"
+    | "room-ended";
   senderId: string;
   senderName?: string;
   targetId?: string; // Empty / undefined = broadcast to room
@@ -24,6 +27,7 @@ export interface WebRTCSignal {
   isMuted?: boolean;
   isCameraOff?: boolean;
   isHandRaised?: boolean;
+  isScreenSharing?: boolean;
   locked?: boolean;
 }
 
@@ -55,6 +59,21 @@ export function buildIceServers(): RTCConfiguration {
         ...(turnCredential ? { credential: turnCredential } : {}),
       });
     }
+  } else if (process.env.NEXT_PUBLIC_DISABLE_PUBLIC_TURN !== "true") {
+    // Public Open Relay TURN fallback so WebRTC works across different Wi-Fi / 4G / ngrok networks
+    servers.push(
+      { urls: "stun:openrelay.metered.ca:80" },
+      {
+        urls: [
+          "turn:openrelay.metered.ca:80",
+          "turn:openrelay.metered.ca:443",
+          "turn:openrelay.metered.ca:443?transport=tcp",
+          "turns:openrelay.metered.ca:443?transport=tcp",
+        ],
+        username: "openrelayproject",
+        credential: "openrelayproject",
+      }
+    );
   }
 
   return { iceServers: servers, iceCandidatePoolSize: 4 };
@@ -67,6 +86,7 @@ export class WebRTCMeetingService {
   private selfId: string;
   private selfName: string;
   private localStream: MediaStream | null = null;
+  private screenTrack: MediaStreamTrack | null = null;
   private sendSignalFn: (signal: WebRTCSignal) => void;
   private onRemoteStream: (peerId: string, stream: MediaStream, peerName?: string) => void;
   private onRemoteStreamRemoved: (peerId: string) => void;
@@ -80,6 +100,9 @@ export class WebRTCMeetingService {
   private settingRemoteAnswerPending = new Map<string, boolean>();
   private lastOfferSdp = new Map<string, string>();
   private lastAnswerSdp = new Map<string, string>();
+  private iceRestartTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private iceRestartAttempts = new Map<string, number>();
+  private lastIceRestartAt = new Map<string, number>();
   private lastJoinSentAt = 0;
   private isDestroyed = false;
 
@@ -192,7 +215,7 @@ export class WebRTCMeetingService {
     // Fixed m-line order (0: audio, 1: video) avoids SDP m-line mismatch even before camera/mic loads
     if (asInitiator) {
       const audioTrack = this.localStream?.getAudioTracks()[0] || null;
-      const videoTrack = this.localStream?.getVideoTracks()[0] || null;
+      const videoTrack = this.screenTrack || this.localStream?.getVideoTracks()[0] || null;
       pc.addTransceiver(audioTrack || "audio", {
         direction: "sendrecv",
         ...(audioTrack && this.localStream ? { streams: [this.localStream] } : {}),
@@ -244,20 +267,36 @@ export class WebRTCMeetingService {
     pc.oniceconnectionstatechange = () => {
       if (pc.iceConnectionState === "disconnected") {
         this.onConnectionHealthChange?.("reconnecting");
+        this.scheduleIceRestart(peerId, pc, 3000);
       } else if (pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") {
+        this.clearIceRestartTimer(peerId);
+        this.iceRestartAttempts.delete(peerId);
         this.onConnectionHealthChange?.("connected");
       } else if (pc.iceConnectionState === "failed") {
-        this.onConnectionHealthChange?.("disconnected");
+        this.onConnectionHealthChange?.("reconnecting");
+        this.scheduleIceRestart(peerId, pc, 400);
       }
     };
 
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+      if (pc.connectionState === "closed") {
+        this.clearIceRestartTimer(peerId);
         this.onConnectionHealthChange?.("disconnected");
         this.removePeer(peerId);
+      } else if (pc.connectionState === "failed") {
+        const attempts = this.iceRestartAttempts.get(peerId) || 0;
+        if (attempts < 3) {
+          this.onConnectionHealthChange?.("reconnecting");
+          this.scheduleIceRestart(peerId, pc, 500);
+        } else {
+          this.onConnectionHealthChange?.("disconnected");
+          this.removePeer(peerId);
+        }
       } else if (pc.connectionState === "disconnected") {
         this.onConnectionHealthChange?.("reconnecting");
       } else if (pc.connectionState === "connected") {
+        this.clearIceRestartTimer(peerId);
+        this.iceRestartAttempts.delete(peerId);
         this.onConnectionHealthChange?.("connected");
       }
     };
@@ -267,9 +306,9 @@ export class WebRTCMeetingService {
   }
 
   private async attachLocalTracksToTransceivers(pc: RTCPeerConnection): Promise<boolean> {
-    if (!this.localStream) return false;
-    const audioTrack = this.localStream.getAudioTracks()[0] || null;
-    const videoTrack = this.localStream.getVideoTracks()[0] || null;
+    const audioTrack = this.localStream?.getAudioTracks()[0] || null;
+    const videoTrack = this.screenTrack || this.localStream?.getVideoTracks()[0] || null;
+    if (!audioTrack && !videoTrack) return false;
 
     const transceivers = pc.getTransceivers();
     let attachedAudio = false;
@@ -287,7 +326,7 @@ export class WebRTCMeetingService {
         if (t.direction === "recvonly" || t.direction === "inactive") {
           t.direction = "sendrecv";
           needsRenegotiation = true;
-        } else if (hadNoTrack && t.currentDirection && t.currentDirection !== "sendrecv" && t.currentDirection !== "sendonly") {
+        } else if (hadNoTrack) {
           needsRenegotiation = true;
         }
       } else if (kind === "video" && videoTrack && !attachedVideo) {
@@ -299,7 +338,7 @@ export class WebRTCMeetingService {
         if (t.direction === "recvonly" || t.direction === "inactive") {
           t.direction = "sendrecv";
           needsRenegotiation = true;
-        } else if (hadNoTrack && t.currentDirection && t.currentDirection !== "sendrecv" && t.currentDirection !== "sendonly") {
+        } else if (hadNoTrack) {
           needsRenegotiation = true;
         }
       }
@@ -308,13 +347,50 @@ export class WebRTCMeetingService {
     return needsRenegotiation;
   }
 
-  private async renegotiatePeer(peerId: string, pc: RTCPeerConnection) {
+  private clearIceRestartTimer(peerId: string) {
+    const existing = this.iceRestartTimers.get(peerId);
+    if (existing) {
+      clearTimeout(existing);
+      this.iceRestartTimers.delete(peerId);
+    }
+  }
+
+  private scheduleIceRestart(peerId: string, pc: RTCPeerConnection, delayMs: number) {
+    if (this.isDestroyed || this.iceRestartTimers.has(peerId)) return;
+    const attempts = this.iceRestartAttempts.get(peerId) || 0;
+    if (attempts >= 3) return;
+
+    const extraDelay = this.selfId < peerId ? 1200 : 0;
+    const timer = setTimeout(() => {
+      this.iceRestartTimers.delete(peerId);
+      if (this.isDestroyed) return;
+      if (
+        pc.connectionState === "connected" ||
+        pc.iceConnectionState === "connected" ||
+        pc.iceConnectionState === "completed" ||
+        pc.connectionState === "closed"
+      ) {
+        return;
+      }
+      const now = Date.now();
+      const last = this.lastIceRestartAt.get(peerId) || 0;
+      if (now - last < 5000) return;
+
+      this.lastIceRestartAt.set(peerId, now);
+      this.iceRestartAttempts.set(peerId, (this.iceRestartAttempts.get(peerId) || 0) + 1);
+      void this.renegotiatePeer(peerId, pc, true);
+    }, delayMs + extraDelay);
+
+    this.iceRestartTimers.set(peerId, timer);
+  }
+
+  private async renegotiatePeer(peerId: string, pc: RTCPeerConnection, iceRestart = false) {
     if (this.isDestroyed || this.makingOffer.get(peerId) || pc.signalingState !== "stable") {
       return;
     }
     try {
       this.makingOffer.set(peerId, true);
-      const offer = await pc.createOffer();
+      const offer = await pc.createOffer(iceRestart ? { iceRestart: true } : undefined);
       if (pc.signalingState !== "stable") return;
       await pc.setLocalDescription(offer);
       const sdpObj = pc.localDescription
@@ -476,6 +552,56 @@ export class WebRTCMeetingService {
   }
 
   /**
+   * Swap outgoing video track to a live screen-share track (or restore webcam when track is null)
+   * across every active peer connection, renegotiating cleanly if a video transceiver was recvonly.
+   */
+  public async setScreenTrack(track: MediaStreamTrack | null): Promise<void> {
+    this.screenTrack = track;
+    const nextVideoTrack = track || this.localStream?.getVideoTracks()[0] || null;
+
+    const tasks: Promise<void>[] = [];
+    this.peers.forEach((pc, peerId) => {
+      if (pc.connectionState === "closed" || pc.connectionState === "failed") {
+        return;
+      }
+      tasks.push(
+        (async () => {
+          const transceivers = pc.getTransceivers();
+          let videoTransceiver = transceivers.find(
+            (t) => t.receiver.track?.kind === "video" || t.sender.track?.kind === "video"
+          );
+
+          let needsRenegotiation = false;
+          if (!videoTransceiver && nextVideoTrack) {
+            videoTransceiver = pc.addTransceiver(nextVideoTrack, { direction: "sendrecv" });
+            needsRenegotiation = true;
+          } else if (videoTransceiver) {
+            const hadNoTrack = !videoTransceiver.sender.track;
+            await videoTransceiver.sender.replaceTrack(nextVideoTrack).catch(() => {});
+            if (nextVideoTrack) {
+              if (
+                videoTransceiver.direction === "recvonly" ||
+                videoTransceiver.direction === "inactive"
+              ) {
+                videoTransceiver.direction = "sendrecv";
+                needsRenegotiation = true;
+              } else if (hadNoTrack) {
+                needsRenegotiation = true;
+              }
+            }
+          }
+
+          if (needsRenegotiation) {
+            await this.renegotiatePeer(peerId, pc);
+          }
+        })()
+      );
+    });
+
+    await Promise.allSettled(tasks);
+  }
+
+  /**
    * Update active tracks when user camera/mic becomes ready or toggles, renegotiating if a transceiver was recvonly
    */
   public updateLocalStream(newStream: MediaStream | null) {
@@ -497,6 +623,7 @@ export class WebRTCMeetingService {
    * Clean up a disconnected peer
    */
   public removePeer(peerId: string) {
+    this.clearIceRestartTimer(peerId);
     const pc = this.peers.get(peerId);
     if (pc) {
       try {
@@ -510,6 +637,8 @@ export class WebRTCMeetingService {
     this.settingRemoteAnswerPending.delete(peerId);
     this.lastOfferSdp.delete(peerId);
     this.lastAnswerSdp.delete(peerId);
+    this.iceRestartAttempts.delete(peerId);
+    this.lastIceRestartAt.delete(peerId);
     this.onRemoteStreamRemoved(peerId);
   }
 
@@ -518,6 +647,10 @@ export class WebRTCMeetingService {
    */
   public destroy() {
     this.isDestroyed = true;
+    this.iceRestartTimers.forEach((timer) => clearTimeout(timer));
+    this.iceRestartTimers.clear();
+    this.iceRestartAttempts.clear();
+    this.lastIceRestartAt.clear();
 
     try {
       this.sendSignalFn({

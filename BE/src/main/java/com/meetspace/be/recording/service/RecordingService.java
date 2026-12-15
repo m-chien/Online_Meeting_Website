@@ -56,7 +56,7 @@ public class RecordingService {
                 .hostName(hostName != null && !hostName.isBlank() ? hostName : "Chủ phòng")
                 .fileName(uniqueFilename)
                 .filePath(targetPath.toAbsolutePath().toString())
-                .contentType(file.getContentType() != null ? file.getContentType() : "video/webm")
+                .contentType(normalizeVideoContentType(file.getContentType(), fileExtension))
                 .fileSizeBytes(file.getSize())
                 .duration(duration != null ? duration : "00:00")
                 .views(0)
@@ -94,7 +94,38 @@ public class RecordingService {
     public String getContentType(final String id) {
         final Recording recording = recordingRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Recording", "id", id));
-        return recording.getContentType() != null ? recording.getContentType() : "video/webm";
+        final String name = recording.getFileName() != null ? recording.getFileName() : "";
+        final String ext = name.contains(".") ? name.substring(name.lastIndexOf(".")) : ".webm";
+        return normalizeVideoContentType(recording.getContentType(), ext);
+    }
+
+    public String getDownloadFileName(final String id) {
+        final Recording recording = recordingRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Recording", "id", id));
+        final String ext = recording.getFileName() != null && recording.getFileName().endsWith(".mp4") ? ".mp4" : ".webm";
+        final String code = recording.getMeetingId() != null && !recording.getMeetingId().isBlank()
+                ? recording.getMeetingId().replaceAll("[^a-zA-Z0-9_-]", "")
+                : recording.getId();
+        return "meetspace-" + code + ext;
+    }
+
+    /**
+     * Strip unquoted codec parameters like "video/webm;codecs=vp9,opus" that break Spring's MediaType.parseMediaType().
+     */
+    private String normalizeVideoContentType(final String rawContentType, final String fileExtension) {
+        if (rawContentType != null && !rawContentType.isBlank()) {
+            final String base = rawContentType.split(";")[0].trim().toLowerCase();
+            if (base.startsWith("video/") || base.startsWith("audio/")) {
+                return base;
+            }
+        }
+        if (".mp4".equalsIgnoreCase(fileExtension)) {
+            return "video/mp4";
+        }
+        if (".ogg".equalsIgnoreCase(fileExtension) || ".ogv".equalsIgnoreCase(fileExtension)) {
+            return "video/ogg";
+        }
+        return "video/webm";
     }
 
     public void deleteRecording(final String id) {

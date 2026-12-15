@@ -45,17 +45,17 @@ export function MeetingInfoPanel({
   };
 
   return (
-    <aside className="w-80 sm:w-96 bg-room-soft border-l border-white/10 flex flex-col h-full text-white shrink-0 z-20">
-      <div className="p-4 border-b border-white/10 flex items-center justify-between">
+    <aside className="w-80 sm:w-96 bg-paper border-l border-line flex flex-col h-full text-ink shrink-0 z-20">
+      <div className="p-4 border-b border-line flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Info className="w-4 h-4 text-accent" />
-          <h3 className="text-sm font-semibold">{t.infoPanelTitle}</h3>
+          <h3 className="text-sm font-bold text-ink">{t.infoPanelTitle}</h3>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Đóng thông tin"
-          className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+          className="p-1.5 rounded-lg text-ink-soft hover:text-ink hover:bg-paper-deep transition-colors cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
@@ -63,27 +63,27 @@ export function MeetingInfoPanel({
 
       <div className="p-4 space-y-5 flex-1 overflow-y-auto text-xs">
         <div>
-          <span className="text-xs text-white/55 block mb-1">
+          <span className="text-xs text-ink-soft block mb-1">
             {t.meetingTopicLabel}
           </span>
-          <p className="text-base font-semibold text-white">{meetingTitle}</p>
+          <p className="text-base font-bold text-ink">{meetingTitle}</p>
         </div>
 
         <div className="space-y-1.5">
-          <span className="text-xs text-white/55 block">
+          <span className="text-xs text-ink-soft block">
             {t.meetingInfoCode}
           </span>
           <div className="flex items-center gap-2">
             <Input
               readOnly
               value={roomId}
-              className="h-9 bg-room border-white/15 text-white font-mono text-xs"
+              className="h-9 font-mono text-xs"
             />
             <Button
               size="sm"
               variant="outline"
               onClick={handleCopyId}
-              className="h-9 bg-white/8 border-white/15 text-white hover:bg-white/15 shadow-none"
+              className="h-9"
               title={t.copyCodeBtn}
             >
               {copiedId ? (
@@ -96,31 +96,31 @@ export function MeetingInfoPanel({
         </div>
 
         <div className="space-y-1.5">
-          <span className="text-xs text-white/55 block">
+          <span className="text-xs text-ink-soft block">
             {t.passcodeLabel}
           </span>
           <Input
             readOnly
             value={passcode}
-            className="h-9 bg-room border-white/15 text-white font-mono text-xs"
+            className="h-9 font-mono text-xs"
           />
         </div>
 
         <div className="space-y-1.5">
-          <span className="text-xs text-white/55 block">
+          <span className="text-xs text-ink-soft block">
             {t.meetingInfoLink}
           </span>
           <div className="flex items-center gap-2">
             <Input
               readOnly
               value={meetingUrl}
-              className="h-9 bg-room border-white/15 text-white font-mono text-xs"
+              className="h-9 font-mono text-xs"
             />
             <Button
               size="sm"
               variant="outline"
               onClick={handleCopyLink}
-              className="h-9 bg-white/8 border-white/15 text-white hover:bg-white/15 shadow-none"
+              className="h-9"
               title={t.copyLinkBtn}
             >
               {copiedLink ? (
@@ -132,22 +132,22 @@ export function MeetingInfoPanel({
           </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-room border border-white/10 space-y-2.5">
-          <div className="flex items-center gap-2 text-moss font-medium">
+        <div className="p-4 rounded-xl bg-paper-deep/65 border border-line space-y-2.5">
+          <div className="flex items-center gap-2 text-accent font-semibold">
             <ShieldCheck className="w-4 h-4" />
             <span>{isVietnamese ? "Mã hóa đầu-cuối DTLS-SRTP" : "End-to-end encryption"}</span>
           </div>
-          <p className="text-xs text-white/65 leading-relaxed">
+          <p className="text-xs text-ink-soft leading-relaxed">
             {isVietnamese
               ? "Tất cả luồng âm thanh, video và chia sẻ màn hình được mã hóa trực tiếp giữa các thiết bị trong phòng."
               : "All audio, video, and screen streams are encrypted directly between participants."}
           </p>
-          <div className="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2 text-[11px] text-white/70">
-            <span className="px-2 py-0.5 rounded-md bg-white/8 font-mono">
+          <div className="pt-2 border-t border-line flex flex-wrap items-center gap-2 text-[11px] text-ink-soft">
+            <span className="px-2 py-0.5 rounded-md bg-paper border border-line font-mono">
               {transportProvider === "LIVEKIT" ? "SFU: LiveKit" : "WebRTC P2P + STUN/TURN"}
             </span>
             {isRoomLocked && (
-              <span className="px-2 py-0.5 rounded-md bg-accent/20 text-accent font-medium">
+              <span className="px-2 py-0.5 rounded-md bg-coral-soft text-[#A34B42] dark:text-[#E59990] font-semibold">
                 {isVietnamese ? "Phòng đang khóa" : "Room locked"}
               </span>
             )}

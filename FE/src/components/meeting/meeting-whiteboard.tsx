@@ -421,9 +421,9 @@ export function MeetingWhiteboard({
   ];
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 min-h-0 p-3 sm:p-4 bg-room">
+    <div className="flex-1 flex flex-col min-w-0 min-h-0 p-3 sm:p-4 bg-canvas">
       {/* Top Collaborative Whiteboard Toolbar */}
-      <div className="mb-3 rounded-2xl bg-room-soft border border-white/12 px-3 py-2 flex flex-wrap items-center justify-between gap-2.5 text-white shadow-lg">
+      <div className="mb-3 rounded-2xl bg-paper border border-line px-3 py-2 flex flex-wrap items-center justify-between gap-2.5 text-ink shadow-xs">
         {/* Left: Tools */}
         <div className="flex items-center gap-1 flex-wrap">
           {toolItems.map((item) => {
@@ -441,8 +441,8 @@ export function MeetingWhiteboard({
                 className={cn(
                   "flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer",
                   active
-                    ? "bg-[#73B39F] text-[#131C19] font-semibold shadow-xs"
-                    : "text-white/75 hover:text-white hover:bg-white/10"
+                    ? "bg-accent text-accent-ink font-semibold shadow-xs"
+                    : "text-ink-soft hover:text-ink hover:bg-paper-deep"
                 )}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -454,7 +454,7 @@ export function MeetingWhiteboard({
 
         {/* Center: Ceramic Ink Colors & Stroke Sizes */}
         <div className="flex items-center gap-2.5 flex-wrap">
-          <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-black/25 border border-white/10">
+          <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-paper-deep/80 border border-line">
             {INK_SWATCHES.map((swatch) => (
               <button
                 key={swatch.hex}
@@ -464,15 +464,15 @@ export function MeetingWhiteboard({
                 className={cn(
                   "w-5 h-5 rounded-full border-2 transition-transform cursor-pointer",
                   color === swatch.hex
-                    ? "border-white scale-115"
-                    : "border-white/25 hover:scale-105"
+                    ? "border-ink scale-115"
+                    : "border-paper hover:scale-105"
                 )}
                 style={{ backgroundColor: swatch.hex }}
               />
             ))}
           </div>
 
-          <div className="flex items-center gap-1 bg-black/25 border border-white/10 p-1 rounded-xl">
+          <div className="flex items-center gap-1 bg-paper-deep/80 border border-line p-1 rounded-xl">
             {STROKE_SIZES.map((s) => (
               <button
                 key={s.id}
@@ -481,8 +481,8 @@ export function MeetingWhiteboard({
                 className={cn(
                   "px-2 py-0.5 rounded-lg font-mono text-[11px] font-semibold cursor-pointer transition-colors",
                   strokeWidth === s.value
-                    ? "bg-white/20 text-white"
-                    : "text-white/60 hover:text-white"
+                    ? "bg-paper text-ink shadow-xs"
+                    : "text-ink-soft hover:text-ink"
                 )}
               >
                 {s.label}
@@ -500,8 +500,8 @@ export function MeetingWhiteboard({
             className={cn(
               "p-2 rounded-xl border text-xs transition-colors cursor-pointer",
               showGrid
-                ? "bg-white/15 border-white/20 text-white"
-                : "bg-white/5 border-white/10 text-white/60 hover:text-white"
+                ? "bg-accent-soft border-accent/30 text-accent"
+                : "bg-paper-deep/70 border-line text-ink-soft hover:text-ink"
             )}
           >
             <Grid className="w-3.5 h-3.5" />
@@ -511,7 +511,7 @@ export function MeetingWhiteboard({
             type="button"
             onClick={onUndo}
             title={isVietnamese ? "Hoàn tác nét gần nhất" : "Undo last stroke"}
-            className="p-2 rounded-xl bg-white/8 hover:bg-white/16 border border-white/10 text-white/85 transition-colors cursor-pointer"
+            className="p-2 rounded-xl bg-paper-deep/70 hover:bg-paper-deep border border-line text-ink-soft hover:text-ink transition-colors cursor-pointer"
           >
             <Undo2 className="w-3.5 h-3.5" />
           </button>
@@ -520,7 +520,7 @@ export function MeetingWhiteboard({
             type="button"
             onClick={onClear}
             title={isVietnamese ? "Xóa toàn bộ bảng" : "Clear board"}
-            className="p-2 rounded-xl bg-white/8 hover:bg-danger/30 border border-white/10 text-white/85 hover:text-white transition-colors cursor-pointer"
+            className="p-2 rounded-xl bg-paper-deep/70 hover:bg-coral-soft border border-line text-ink-soft hover:text-coral transition-colors cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -542,7 +542,7 @@ export function MeetingWhiteboard({
             type="button"
             onClick={onClose}
             title={isVietnamese ? "Quay lại lưới camera" : "Back to video grid"}
-            className="p-2 rounded-xl bg-white/8 hover:bg-white/16 border border-white/10 text-white/80 hover:text-white transition-colors cursor-pointer"
+            className="p-2 rounded-xl bg-paper-deep/70 hover:bg-paper-deep border border-line text-ink-soft hover:text-ink transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -552,7 +552,7 @@ export function MeetingWhiteboard({
       {/* Main Interactive Paper Canvas */}
       <div
         ref={containerRef}
-        className="relative flex-1 min-h-0 w-full rounded-2xl overflow-hidden border border-white/15 shadow-2xl"
+        className="relative flex-1 min-h-0 w-full rounded-2xl overflow-hidden border border-line shadow-sm"
       >
         <canvas
           ref={canvasRef}

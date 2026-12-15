@@ -17,6 +17,7 @@ import {
   Plus,
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
+import { useActiveMeeting } from "@/lib/active-meeting";
 import { meetingApi, ApiMeeting } from "@/lib/api";
 import { normalizeRoomCode } from "@/lib/utils";
 
@@ -28,6 +29,7 @@ interface CommandPaletteProps {
 export function CommandPalette({ onOpenCreate, onOpenJoin }: CommandPaletteProps) {
   const router = useRouter();
   const { language, setLanguage, t, isVietnamese } = useLanguage();
+  const { isBlockedFromAction, notifyBlocked } = useActiveMeeting();
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [activeMeetings, setActiveMeetings] = React.useState<ApiMeeting[]>([]);
@@ -69,7 +71,7 @@ export function CommandPalette({ onOpenCreate, onOpenJoin }: CommandPaletteProps
     if (!open) return;
     let active = true;
     meetingApi
-      .getMeetings({ size: 20 })
+      .getMeetings({ size: 20, scope: "mine24h" })
       .then((res) => {
         if (!active) return;
         const items = (res?.content || []).filter(
@@ -94,6 +96,15 @@ export function CommandPalette({ onOpenCreate, onOpenJoin }: CommandPaletteProps
     setOpen(false);
     setQuery("");
     router.push(href);
+  };
+
+  const goRoom = (code: string) => {
+    if (isBlockedFromAction(code)) {
+      setOpen(false);
+      notifyBlocked(isVietnamese);
+      return;
+    }
+    go(`/meeting/${encodeURIComponent(code)}`);
   };
 
   return (
@@ -133,7 +144,7 @@ export function CommandPalette({ onOpenCreate, onOpenJoin }: CommandPaletteProps
               <Command.Group heading={isVietnamese ? "Tham gia nhanh" : "Direct join"}>
                 <Command.Item
                   value={`join-${directCode} ${query}`}
-                  onSelect={() => go(`/meeting/${encodeURIComponent(directCode)}`)}
+                  onSelect={() => goRoom(directCode)}
                   className="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm text-ink cursor-pointer aria-selected:bg-accent aria-selected:text-accent-ink"
                 >
                   <span className="flex items-center gap-2.5">
@@ -159,7 +170,7 @@ export function CommandPalette({ onOpenCreate, onOpenJoin }: CommandPaletteProps
                   <Command.Item
                     key={m.id}
                     value={`${m.title} ${m.meetingCode}`}
-                    onSelect={() => go(`/meeting/${m.meetingCode}`)}
+                    onSelect={() => goRoom(m.meetingCode)}
                     className="flex items-center justify-between px-3 py-2 rounded-xl text-sm text-ink cursor-pointer aria-selected:bg-paper-deep"
                   >
                     <span className="flex items-center gap-2.5 min-w-0">

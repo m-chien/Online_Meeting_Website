@@ -23,5 +23,11 @@ public interface ParticipantRepository extends MongoRepository<MeetingParticipan
 
     List<MeetingParticipant> findByMeetingAndUserOrderByJoinedAtDesc(Meeting meeting, AppUser user);
 
+    List<MeetingParticipant> findByUser(AppUser user);
+
+    long countByMeeting(Meeting meeting);
+
+    long countByMeetingAndStatus(Meeting meeting, ParticipantStatus status);
+
     Optional<MeetingParticipant> findByMeetingAndDisplayNameAndStatus(Meeting meeting, String displayName, ParticipantStatus status);
 }

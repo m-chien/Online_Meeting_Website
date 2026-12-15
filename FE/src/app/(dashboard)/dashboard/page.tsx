@@ -20,6 +20,7 @@ import { JoinMeetingDialog } from "@/components/shared/join-meeting-dialog";
 import { meetingApi, participantApi, authApi, ApiMeeting, ApiParticipant } from "@/lib/api";
 import { Meeting, Participant } from "@/types";
 import { useLanguage } from "@/lib/i18n";
+import { useActiveMeeting } from "@/lib/active-meeting";
 
 export default function DashboardPage() {
   const [featuredMeeting, setFeaturedMeeting] = React.useState<Meeting | null>(null);
@@ -27,6 +28,23 @@ export default function DashboardPage() {
   const [createOpen, setCreateOpen] = React.useState(false);
   const [joinOpen, setJoinOpen] = React.useState(false);
   const { t, isVietnamese } = useLanguage();
+  const { isBlockedFromAction, notifyBlocked } = useActiveMeeting();
+
+  const handleOpenCreate = () => {
+    if (isBlockedFromAction()) {
+      notifyBlocked(isVietnamese);
+      return;
+    }
+    setCreateOpen(true);
+  };
+
+  const handleOpenJoin = () => {
+    if (isBlockedFromAction()) {
+      notifyBlocked(isVietnamese);
+      return;
+    }
+    setJoinOpen(true);
+  };
 
   const currentDate = React.useMemo(() => {
     try {
@@ -50,7 +68,7 @@ export default function DashboardPage() {
       .catch(() => {});
 
     meetingApi
-      .getMeetings({ size: 5 })
+      .getMeetings({ size: 5, scope: "mine24h" })
       .then(async (res) => {
         const list = res?.content || [];
         if (list.length === 0) {
@@ -127,7 +145,7 @@ export default function DashboardPage() {
             <Button
               variant="outline"
               size="default"
-              onClick={() => setJoinOpen(true)}
+              onClick={handleOpenJoin}
               className="gap-1.5"
             >
               <LogIn className="w-4 h-4 text-accent" />
@@ -136,7 +154,7 @@ export default function DashboardPage() {
             <Button
               variant="accent"
               size="default"
-              onClick={() => setCreateOpen(true)}
+              onClick={handleOpenCreate}
               className="gap-1.5 px-5"
             >
               <Plus className="w-4 h-4" strokeWidth={2.25} />
@@ -150,7 +168,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <button
           type="button"
-          onClick={() => setCreateOpen(true)}
+          onClick={handleOpenCreate}
           className="studio-card studio-card-hover rounded-2xl p-4 text-left cursor-pointer flex items-start gap-3.5"
         >
           <div className="w-11 h-11 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
@@ -168,7 +186,7 @@ export default function DashboardPage() {
 
         <button
           type="button"
-          onClick={() => setJoinOpen(true)}
+          onClick={handleOpenJoin}
           className="studio-card studio-card-hover rounded-2xl p-4 text-left cursor-pointer flex items-start gap-3.5"
         >
           <div className="w-11 h-11 rounded-xl bg-paper-deep text-ink flex items-center justify-center shrink-0">
@@ -224,7 +242,7 @@ export default function DashboardPage() {
         <div className="lg:col-span-8 space-y-6">
           <FeaturedMeetingCard
             meeting={featuredMeeting}
-            onCreateMeeting={() => setCreateOpen(true)}
+            onCreateMeeting={handleOpenCreate}
           />
 
           <ParticipantStrip

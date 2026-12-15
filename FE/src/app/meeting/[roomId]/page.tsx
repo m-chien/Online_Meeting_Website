@@ -32,6 +32,8 @@ import {
   ApiParticipant,
 } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+import { useActiveMeeting } from "@/lib/active-meeting";
+import { normalizeRoomCode } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 function MeetingRoomInner() {
@@ -39,6 +41,13 @@ function MeetingRoomInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { t, isVietnamese } = useLanguage();
+  const {
+    activeMeeting,
+    enterMeeting,
+    minimizeMeeting,
+    clearActiveMeeting,
+    endOrLeaveActiveMeeting,
+  } = useActiveMeeting();
 
   const roomId = (params?.roomId as string) || "msp-849-102";
   const customTitle = searchParams.get("title");
@@ -69,6 +78,10 @@ function MeetingRoomInner() {
   const [isMuted, setIsMuted] = React.useState(initMic);
   const [isCameraOff, setIsCameraOff] = React.useState(initCam);
   const [isScreenSharing, setIsScreenSharing] = React.useState(false);
+  const [remoteScreenSharer, setRemoteScreenSharer] = React.useState<{
+    peerId: string;
+    name: string;
+  } | null>(null);
   const [isHandRaised, setIsHandRaised] = React.useState(false);
   const [layoutMode, setLayoutMode] = React.useState<"gallery" | "speaker">("gallery");
   const [activePanel, setActivePanel] = React.useState<"participants" | "chat" | "polls" | "info" | null>(null);
@@ -116,17 +129,29 @@ function MeetingRoomInner() {
   // Waiting room & boundary states
   const [isInWaitingRoom, setIsInWaitingRoom] = React.useState(false);
   const [waitingParticipants, setWaitingParticipants] = React.useState<Participant[]>([]);
-  const [roomIssue, setRoomIssue] = React.useState<"none" | "not_found" | "ended" | "full" | "rejected" | "locked" | "kicked">("none");
+  const [roomIssue, setRoomIssue] = React.useState<
+    "none" | "not_found" | "not_started" | "ended" | "full" | "rejected" | "locked" | "kicked"
+  >("none");
+  const [scheduledStartAtIso, setScheduledStartAtIso] = React.useState<string | null>(null);
+  const [countdownNowMs, setCountdownNowMs] = React.useState<number>(() => Date.now());
   const [networkStatus, setNetworkStatus] = React.useState<"ok" | "reconnecting" | "reconnected">("ok");
   const [isRoomLocked, setIsRoomLocked] = React.useState(false);
   const [isHost, setIsHost] = React.useState(false);
   const [transportProvider, setTransportProvider] = React.useState<string>("WEBRTC_MESH");
 
+  const isConflictingActiveRoom = Boolean(
+    activeMeeting &&
+      normalizeRoomCode(activeMeeting.roomId).toLowerCase() !==
+        normalizeRoomCode(roomId).toLowerCase()
+  );
+
   const localStreamRef = React.useRef<MediaStream | null>(null);
+  const screenStreamRef = React.useRef<MediaStream | null>(null);
   const mediaStateRef = React.useRef({
     isMuted: initMic,
     isCameraOff: initCam,
     isHandRaised: false,
+    isScreenSharing: false,
   });
 
   React.useEffect(() => {
@@ -134,8 +159,12 @@ function MeetingRoomInner() {
   }, [localStream]);
 
   React.useEffect(() => {
-    mediaStateRef.current = { isMuted, isCameraOff, isHandRaised };
-  }, [isMuted, isCameraOff, isHandRaised]);
+    screenStreamRef.current = screenStream;
+  }, [screenStream]);
+
+  React.useEffect(() => {
+    mediaStateRef.current = { isMuted, isCameraOff, isHandRaised, isScreenSharing };
+  }, [isMuted, isCameraOff, isHandRaised, isScreenSharing]);
 
   // Participants (only real self initially; remote peers load from MongoDB)
   const [participants, setParticipants] = React.useState<Participant[]>([
@@ -153,31 +182,44 @@ function MeetingRoomInner() {
 
   // 1. Fetch meeting title, status, and MongoDB id from backend
   React.useEffect(() => {
-    if (!roomId) return;
+    if (!roomId || isConflictingActiveRoom) return;
     let active = true;
+
+    const applyMeetingMeta = (m: {
+      id?: string;
+      title?: string;
+      locked?: boolean;
+      status?: string;
+      scheduledStartAt?: string;
+    }) => {
+      if (m.title) setMeetingTitle(m.title);
+      if (m.id) setMeetingMongoId(m.id);
+      setIsRoomLocked(Boolean(m.locked));
+      if (m.scheduledStartAt) setScheduledStartAtIso(m.scheduledStartAt);
+
+      if (m.status === "ENDED" || m.status === "CANCELLED") {
+        setRoomIssue("ended");
+      } else if (
+        m.status === "SCHEDULED" &&
+        m.scheduledStartAt &&
+        new Date(m.scheduledStartAt).getTime() > Date.now() + 2000
+      ) {
+        setRoomIssue("not_started");
+      }
+    };
 
     meetingApi
       .getMeetingByCode(roomId)
       .then((m) => {
         if (!active || !m) return;
-        if (m.title) setMeetingTitle(m.title);
-        if (m.id) setMeetingMongoId(m.id);
-        setIsRoomLocked(Boolean(m.locked));
-        if (m.status === "ENDED" || m.status === "CANCELLED") {
-          setRoomIssue("ended");
-        }
+        applyMeetingMeta(m);
       })
       .catch((err: unknown) => {
         meetingApi
           .getMeetingById(roomId)
           .then((m) => {
             if (!active || !m) return;
-            if (m.title) setMeetingTitle(m.title);
-            if (m.id) setMeetingMongoId(m.id);
-            setIsRoomLocked(Boolean(m.locked));
-            if (m.status === "ENDED" || m.status === "CANCELLED") {
-              setRoomIssue("ended");
-            }
+            applyMeetingMeta(m);
           })
           .catch((err2: unknown) => {
             if (!active) return;
@@ -191,7 +233,56 @@ function MeetingRoomInner() {
     return () => {
       active = false;
     };
-  }, [roomId]);
+  }, [roomId, isConflictingActiveRoom]);
+
+  // Live countdown when scheduled meeting hasn't reached its start time yet -> auto-enter at start time
+  React.useEffect(() => {
+    if (roomIssue !== "not_started" || !scheduledStartAtIso) return;
+    const targetMs = new Date(scheduledStartAtIso).getTime();
+    if (Number.isNaN(targetMs)) return;
+
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      setCountdownNowMs(now);
+      if (now >= targetMs) {
+        window.clearInterval(timer);
+        joinedKeyRef.current = null;
+        setJoinSettled(false);
+        setRoomIssue("none");
+      }
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [roomIssue, scheduledStartAtIso]);
+
+  // Register active meeting session while inside this room
+  React.useEffect(() => {
+    if (isConflictingActiveRoom || !joinSettled) return;
+    if (roomIssue === "none") {
+      enterMeeting({
+        roomId,
+        meetingMongoId: meetingMongoId || undefined,
+        title: meetingTitle,
+        displayName,
+        isHost,
+        participantId: participantId || undefined,
+      });
+    } else if (roomIssue === "ended" || roomIssue === "kicked") {
+      clearActiveMeeting();
+    }
+  }, [
+    isConflictingActiveRoom,
+    joinSettled,
+    roomIssue,
+    roomId,
+    meetingMongoId,
+    meetingTitle,
+    displayName,
+    isHost,
+    participantId,
+    enterMeeting,
+    clearActiveMeeting,
+  ]);
 
   // Browser online/offline connectivity banner
   React.useEffect(() => {
@@ -211,7 +302,7 @@ function MeetingRoomInner() {
 
   // 2. Join meeting API to get Participant ID & LiveKit credentials (deduped for StrictMode)
   React.useEffect(() => {
-    if (!roomId || roomIssue !== "none") return;
+    if (!roomId || roomIssue !== "none" || isConflictingActiveRoom) return;
     const joinKey = `${roomId}:${displayName}`;
     if (joinedKeyRef.current === joinKey) return;
     joinedKeyRef.current = joinKey;
@@ -234,11 +325,13 @@ function MeetingRoomInner() {
       })
       .catch((err: unknown) => {
         const msg = (err instanceof Error ? err.message : String(err || "")).toLowerCase();
-        if (msg.includes("locked") || msg.includes("khóa")) {
+        if (msg.includes("not_started") || msg.includes("chưa tới giờ")) {
+          setRoomIssue("not_started");
+        } else if (msg.includes("locked") || msg.includes("khóa")) {
           setRoomIssue("locked");
         } else if (msg.includes("full") || msg.includes("đầy") || msg.includes("capacity")) {
           setRoomIssue("full");
-        } else if (msg.includes("ended") || msg.includes("kết thúc") || msg.includes("closed")) {
+        } else if (msg.includes("ended") || msg.includes("kết thúc") || msg.includes("closed") || msg.includes("hết thời gian")) {
           setRoomIssue("ended");
         } else if (msg.includes("rejected") || msg.includes("từ chối")) {
           setRoomIssue("rejected");
@@ -247,10 +340,11 @@ function MeetingRoomInner() {
       .finally(() => {
         setJoinSettled(true);
       });
-  }, [roomId, displayName, roomIssue]);
+  }, [roomId, displayName, roomIssue, isConflictingActiveRoom]);
 
-  // 3. Request Real Webcam & Microphone on mount
+  // 3. Request Real Webcam & Microphone on mount (with automatic audio-only fallback)
   React.useEffect(() => {
+    if (isConflictingActiveRoom || roomIssue !== "none") return;
     let active = true;
     const settleTimer = window.setTimeout(() => {
       if (active) setMediaSettled(true);
@@ -268,14 +362,29 @@ function MeetingRoomInner() {
       }
 
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-            facingMode: "user",
-          },
-          audio: true,
-        });
+        let stream: MediaStream;
+        let audioOnlyFallback = false;
+
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+              facingMode: "user",
+            },
+            audio: true,
+          });
+        } catch (camErr) {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              audio: true,
+              video: false,
+            });
+            audioOnlyFallback = true;
+          } catch {
+            throw camErr;
+          }
+        }
 
         if (!active) {
           stream.getTracks().forEach((t) => t.stop());
@@ -290,49 +399,62 @@ function MeetingRoomInner() {
           stream.getVideoTracks().forEach((t) => (t.enabled = false));
         }
 
+        if (audioOnlyFallback) {
+          setIsCameraOff(true);
+          setParticipants((prev) =>
+            prev.map((p) => (p.id === "user-current" ? { ...p, isCameraOff: true } : p))
+          );
+        }
+
         localStreamRef.current = stream;
         setLocalStream(stream);
         setMediaSettled(true);
         setMediaError(null);
         setToastMessage(
-          isVietnamese
+          audioOnlyFallback
+            ? isVietnamese
+              ? "Đã kết nối Micro (chưa tìm thấy Camera, dùng chế độ âm thanh)."
+              : "Microphone connected (no camera detected, audio-only mode)."
+            : isVietnamese
             ? "Đã kết nối Camera & Micro thành công."
             : "Camera & Microphone connected."
         );
 
         // Set up Web Audio API to detect real mic speaking volume
-        try {
-          const audioCtx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-          audioContextRef.current = audioCtx;
-          const source = audioCtx.createMediaStreamSource(stream);
-          const analyser = audioCtx.createAnalyser();
-          analyser.fftSize = 256;
-          source.connect(analyser);
-          analyserRef.current = analyser;
+        if (stream.getAudioTracks().length > 0) {
+          try {
+            const audioCtx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+            audioContextRef.current = audioCtx;
+            const source = audioCtx.createMediaStreamSource(stream);
+            const analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 256;
+            source.connect(analyser);
+            analyserRef.current = analyser;
 
-          const dataArray = new Uint8Array(analyser.frequencyBinCount);
-          const checkVolume = () => {
-            if (!analyserRef.current) return;
-            analyserRef.current.getByteFrequencyData(dataArray);
-            let sum = 0;
-            for (let i = 0; i < dataArray.length; i++) {
-              sum += dataArray[i];
-            }
-            const average = sum / dataArray.length;
-            const speaking = average > 25 && !initMic;
+            const dataArray = new Uint8Array(analyser.frequencyBinCount);
+            const checkVolume = () => {
+              if (!analyserRef.current) return;
+              analyserRef.current.getByteFrequencyData(dataArray);
+              let sum = 0;
+              for (let i = 0; i < dataArray.length; i++) {
+                sum += dataArray[i];
+              }
+              const average = sum / dataArray.length;
+              const speaking = average > 25 && !mediaStateRef.current.isMuted;
 
-            setParticipants((prev) =>
-              prev.map((p) =>
-                p.id === "user-current" ? { ...p, isSpeaking: speaking } : p
-              )
-            );
+              setParticipants((prev) =>
+                prev.map((p) =>
+                  p.id === "user-current" ? { ...p, isSpeaking: speaking } : p
+                )
+              );
+
+              animFrameRef.current = requestAnimationFrame(checkVolume);
+            };
 
             animFrameRef.current = requestAnimationFrame(checkVolume);
-          };
-
-          animFrameRef.current = requestAnimationFrame(checkVolume);
-        } catch {
-          // Ignore AudioContext setup fallback
+          } catch {
+            // Ignore AudioContext setup fallback
+          }
         }
       } catch (err: unknown) {
         const errName = (err as { name?: string })?.name || "";
@@ -370,19 +492,19 @@ function MeetingRoomInner() {
         audioContextRef.current.close().catch(() => {});
       }
     };
-  }, [initCam, initMic, isVietnamese]);
+  }, [initCam, initMic, isVietnamese, isConflictingActiveRoom, roomIssue]);
 
-  // Clean up media tracks when leaving the meeting room
+  // Clean up media tracks ONLY on page unmount (never when screenStream or localStream updates!)
   React.useEffect(() => {
     return () => {
-      if (localStream) {
-        localStream.getTracks().forEach((track) => track.stop());
+      if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach((track) => track.stop());
       }
-      if (screenStream) {
-        screenStream.getTracks().forEach((track) => track.stop());
+      if (screenStreamRef.current) {
+        screenStreamRef.current.getTracks().forEach((track) => track.stop());
       }
     };
-  }, [localStream, screenStream]);
+  }, []);
 
   // Notify backend with keepalive when desktop tab/window actually closes (avoid mobile pagehide false-leaves)
   React.useEffect(() => {
@@ -418,7 +540,7 @@ function MeetingRoomInner() {
   const stompServiceRef = React.useRef<MeetingStompService | null>(null);
 
   React.useEffect(() => {
-    if (!joinSettled || !mediaSettled || roomIssue !== "none") return;
+    if (!joinSettled || !mediaSettled || roomIssue !== "none" || isConflictingActiveRoom) return;
     const targetRoomKey = meetingMongoId || roomId;
 
     const handleNewStompMessage = (msg: StompChatMessageResponse) => {
@@ -579,10 +701,28 @@ function MeetingRoomInner() {
           if (localStreamRef.current) {
             localStreamRef.current.getTracks().forEach((t) => t.stop());
           }
+          if (screenStreamRef.current) {
+            screenStreamRef.current.getTracks().forEach((t) => t.stop());
+          }
           webrtcServiceRef.current?.destroy();
           stompServiceRef.current?.disconnect();
+          clearActiveMeeting();
           setRoomIssue("kicked");
         }
+        return;
+      }
+
+      if (signal.type === "room-ended") {
+        if (localStreamRef.current) {
+          localStreamRef.current.getTracks().forEach((t) => t.stop());
+        }
+        if (screenStreamRef.current) {
+          screenStreamRef.current.getTracks().forEach((t) => t.stop());
+        }
+        webrtcServiceRef.current?.destroy();
+        stompServiceRef.current?.disconnect();
+        clearActiveMeeting();
+        setRoomIssue("ended");
         return;
       }
 
@@ -601,6 +741,45 @@ function MeetingRoomInner() {
         return;
       }
 
+      if (signal.type === "screen-share" || signal.type === "screen-share-stop") {
+        const sharing =
+          signal.type === "screen-share-stop" ? false : signal.isScreenSharing !== false;
+        const sharerName =
+          signal.senderName || (isVietnamese ? "Thành viên" : "Participant");
+
+        setParticipants((prev) =>
+          prev.map((p) => {
+            if (
+              p.id === signal.senderId ||
+              (signal.senderName && p.name === signal.senderName && p.id !== "user-current")
+            ) {
+              return { ...p, isScreenSharing: sharing };
+            }
+            return p;
+          })
+        );
+
+        if (sharing) {
+          setRemoteScreenSharer({ peerId: signal.senderId, name: sharerName });
+          setToastMessage(
+            isVietnamese
+              ? `${sharerName} đang chia sẻ màn hình`
+              : `${sharerName} is sharing their screen`
+          );
+        } else {
+          setRemoteScreenSharer((prev) =>
+            prev && (prev.peerId === signal.senderId || prev.name === sharerName) ? null : prev
+          );
+        }
+        return;
+      }
+
+      if (signal.type === "user-left") {
+        setRemoteScreenSharer((prev) =>
+          prev && prev.peerId === signal.senderId ? null : prev
+        );
+      }
+
       if (signal.type === "user-joined") {
         stompServiceRef.current?.sendSignal({
           type: "media-state",
@@ -611,6 +790,15 @@ function MeetingRoomInner() {
           isCameraOff: mediaStateRef.current.isCameraOff,
           isHandRaised: mediaStateRef.current.isHandRaised,
         });
+        if (mediaStateRef.current.isScreenSharing) {
+          stompServiceRef.current?.sendSignal({
+            type: "screen-share",
+            senderId: myId,
+            senderName: displayName,
+            targetId: signal.senderId,
+            isScreenSharing: true,
+          });
+        }
       }
 
       webrtcServiceRef.current?.handleIncomingSignal(signal);
@@ -655,8 +843,8 @@ function MeetingRoomInner() {
         });
         setToastMessage(
           isVietnamese
-            ? `Đã nhận luồng Webcam trực tiếp từ ${peerName || "thành viên"}`
-            : `Live WebRTC video received from ${peerName || "peer"}`
+            ? `Đã kết nối âm thanh & hình ảnh với ${peerName || "thành viên"}`
+            : `Connected live audio & video with ${peerName || "peer"}`
         );
       },
       (peerId) => {
@@ -665,6 +853,7 @@ function MeetingRoomInner() {
           delete next[peerId];
           return next;
         });
+        setRemoteScreenSharer((prev) => (prev && prev.peerId === peerId ? null : prev));
       },
       (health) => {
         if (health === "reconnecting" || health === "disconnected") {
@@ -821,6 +1010,7 @@ function MeetingRoomInner() {
                     isCameraOff: existing ? existing.isCameraOff : false,
                     isSpeaking: existing?.isSpeaking ?? false,
                     isHandRaised: existing?.isHandRaised ?? false,
+                    isScreenSharing: existing?.isScreenSharing ?? false,
                   };
                 });
 
@@ -834,10 +1024,31 @@ function MeetingRoomInner() {
     syncChatHistory();
     syncParticipants();
 
-    // 3-second heartbeat sync for multi-user presence & chat fallback
+    let heartbeatTick = 0;
+    // 3-second heartbeat sync for multi-user presence, chat fallback & room-ended check
     const syncTimer = setInterval(() => {
       syncChatHistory();
       syncParticipants();
+      heartbeatTick += 1;
+      if (heartbeatTick % 2 === 0) {
+        meetingApi
+          .getMeetingByCode(roomId)
+          .then((m) => {
+            if (m && (m.status === "ENDED" || m.status === "CANCELLED")) {
+              if (localStreamRef.current) {
+                localStreamRef.current.getTracks().forEach((t) => t.stop());
+              }
+              if (screenStreamRef.current) {
+                screenStreamRef.current.getTracks().forEach((t) => t.stop());
+              }
+              webrtc.destroy();
+              stompService.disconnect();
+              clearActiveMeeting();
+              setRoomIssue("ended");
+            }
+          })
+          .catch(() => {});
+      }
     }, 3000);
 
     return () => {
@@ -845,7 +1056,7 @@ function MeetingRoomInner() {
       webrtc.destroy();
       stompService.disconnect();
     };
-  }, [roomId, meetingMongoId, displayName, participantId, joinSettled, mediaSettled, roomIssue, isVietnamese]);
+  }, [roomId, meetingMongoId, displayName, participantId, joinSettled, mediaSettled, roomIssue, isVietnamese, isConflictingActiveRoom, clearActiveMeeting]);
 
   // Keep WebRTC active peer connection tracks in sync when localStream changes
   React.useEffect(() => {
@@ -868,97 +1079,183 @@ function MeetingRoomInner() {
     return () => clearTimeout(t);
   }, [toastMessage]);
 
-  // Toggle Microphone
-  const handleToggleMic = () => {
+  // Toggle Microphone (acquires mic track on demand if initial capture failed)
+  const handleToggleMic = async () => {
     const myId = participantId || clientPeerIdRef.current;
-    setIsMuted((prevMuted) => {
-      const nextMuted = !prevMuted;
+    const nextMuted = !isMuted;
 
-      if (localStream) {
-        localStream.getAudioTracks().forEach((track) => {
-          track.enabled = !nextMuted;
-        });
-      }
-
-      setParticipants((prev) =>
-        prev.map((p) => (p.id === "user-current" ? { ...p, isMuted: nextMuted } : p))
-      );
-      stompServiceRef.current?.sendSignal({
-        type: "media-state",
-        senderId: myId,
-        senderName: displayName,
-        isMuted: nextMuted,
-        isCameraOff: mediaStateRef.current.isCameraOff,
-        isHandRaised: mediaStateRef.current.isHandRaised,
-      });
-      return nextMuted;
-    });
-  };
-
-  // Toggle Camera
-  const handleToggleCamera = async () => {
-    const myId = participantId || clientPeerIdRef.current;
-    setIsCameraOff((prevOff) => {
-      const nextOff = !prevOff;
-
-      if (localStream) {
-        localStream.getVideoTracks().forEach((track) => {
-          track.enabled = !nextOff;
-        });
-      }
-
-      setParticipants((prev) =>
-        prev.map((p) => (p.id === "user-current" ? { ...p, isCameraOff: nextOff } : p))
-      );
-      stompServiceRef.current?.sendSignal({
-        type: "media-state",
-        senderId: myId,
-        senderName: displayName,
-        isMuted: mediaStateRef.current.isMuted,
-        isCameraOff: nextOff,
-        isHandRaised: mediaStateRef.current.isHandRaised,
-      });
-      return nextOff;
-    });
-  };
-
-  // Real Screen Sharing using navigator.mediaDevices.getDisplayMedia
-  const handleToggleScreenShare = async () => {
-    if (!isScreenSharing) {
-      if (typeof window !== "undefined" && navigator.mediaDevices?.getDisplayMedia) {
+    if (!nextMuted && !(localStreamRef.current?.getAudioTracks().length)) {
+      if (typeof window !== "undefined" && navigator.mediaDevices?.getUserMedia) {
         try {
-          const displayStream = await navigator.mediaDevices.getDisplayMedia({
-            video: true,
-            audio: true,
-          });
-
-          setScreenStream(displayStream);
-          setIsScreenSharing(true);
-
-          displayStream.getVideoTracks()[0].onended = () => {
-            setIsScreenSharing(false);
-            setScreenStream(null);
-            setParticipants((prev) =>
-              prev.map((p) => (p.id === "user-current" ? { ...p, isScreenSharing: false } : p))
-            );
-          };
-
-          setParticipants((prev) =>
-            prev.map((p) => (p.id === "user-current" ? { ...p, isScreenSharing: true } : p))
+          const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          const existingTracks = localStreamRef.current?.getTracks() || [];
+          const merged = new MediaStream([...existingTracks, ...audioOnly.getAudioTracks()]);
+          localStreamRef.current = merged;
+          setLocalStream(merged);
+          setMediaError(null);
+          webrtcServiceRef.current?.updateLocalStream(merged);
+        } catch {
+          setToastMessage(
+            isVietnamese
+              ? "Không thể bật Micro. Vui lòng kiểm tra quyền micro trên trình duyệt."
+              : "Could not access microphone. Please check browser permissions."
           );
-        } catch (err) {
-          console.warn("Screen share cancelled or not allowed:", err);
+          return;
         }
       }
-    } else {
-      if (screenStream) {
-        screenStream.getTracks().forEach((t) => t.stop());
-        setScreenStream(null);
+    }
+
+    if (localStreamRef.current) {
+      localStreamRef.current.getAudioTracks().forEach((track) => {
+        track.enabled = !nextMuted;
+      });
+    }
+
+    setIsMuted(nextMuted);
+    setParticipants((prev) =>
+      prev.map((p) => (p.id === "user-current" ? { ...p, isMuted: nextMuted } : p))
+    );
+    stompServiceRef.current?.sendSignal({
+      type: "media-state",
+      senderId: myId,
+      senderName: displayName,
+      isMuted: nextMuted,
+      isCameraOff: mediaStateRef.current.isCameraOff,
+      isHandRaised: mediaStateRef.current.isHandRaised,
+    });
+  };
+
+  // Toggle Camera (acquires camera track on demand if joined audio-only)
+  const handleToggleCamera = async () => {
+    const myId = participantId || clientPeerIdRef.current;
+    const nextOff = !isCameraOff;
+
+    if (!nextOff && !(localStreamRef.current?.getVideoTracks().length)) {
+      if (typeof window !== "undefined" && navigator.mediaDevices?.getUserMedia) {
+        try {
+          const videoOnly = await navigator.mediaDevices.getUserMedia({
+            video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
+            audio: false,
+          });
+          const existingTracks = localStreamRef.current?.getTracks() || [];
+          const merged = new MediaStream([...existingTracks, ...videoOnly.getVideoTracks()]);
+          localStreamRef.current = merged;
+          setLocalStream(merged);
+          webrtcServiceRef.current?.updateLocalStream(merged);
+        } catch {
+          setToastMessage(
+            isVietnamese
+              ? "Không thể bật Camera (không tìm thấy hoặc bị chặn quyền)."
+              : "Could not access camera (missing or permission denied)."
+          );
+          return;
+        }
       }
+    }
+
+    if (localStreamRef.current) {
+      localStreamRef.current.getVideoTracks().forEach((track) => {
+        track.enabled = !nextOff;
+      });
+    }
+
+    setIsCameraOff(nextOff);
+    setParticipants((prev) =>
+      prev.map((p) => (p.id === "user-current" ? { ...p, isCameraOff: nextOff } : p))
+    );
+    stompServiceRef.current?.sendSignal({
+      type: "media-state",
+      senderId: myId,
+      senderName: displayName,
+      isMuted: mediaStateRef.current.isMuted,
+      isCameraOff: nextOff,
+      isHandRaised: mediaStateRef.current.isHandRaised,
+    });
+  };
+
+  // Real Screen Sharing using getDisplayMedia + WebRTC track replacement & peer signaling
+  const stopLocalScreenShare = React.useCallback(
+    async (streamToStop?: MediaStream | null) => {
+      const myId = participantId || clientPeerIdRef.current;
+      const targetStream = streamToStop ?? screenStream;
+      if (targetStream) {
+        targetStream.getTracks().forEach((t) => {
+          t.onended = null;
+          t.stop();
+        });
+      }
+      setScreenStream(null);
       setIsScreenSharing(false);
       setParticipants((prev) =>
         prev.map((p) => (p.id === "user-current" ? { ...p, isScreenSharing: false } : p))
       );
+      await webrtcServiceRef.current?.setScreenTrack(null);
+      stompServiceRef.current?.sendSignal({
+        type: "screen-share-stop",
+        senderId: myId,
+        senderName: displayName,
+        isScreenSharing: false,
+      });
+    },
+    [displayName, participantId, screenStream]
+  );
+
+  const handleToggleScreenShare = async () => {
+    const myId = participantId || clientPeerIdRef.current;
+
+    if (!isScreenSharing) {
+      if (typeof window === "undefined" || !navigator.mediaDevices?.getDisplayMedia) {
+        setToastMessage(
+          isVietnamese
+            ? "Trình duyệt trên thiết bị này chưa hỗ trợ chia sẻ màn hình."
+            : "Screen sharing is not supported on this browser/device."
+        );
+        return;
+      }
+
+      try {
+        const displayStream = await navigator.mediaDevices.getDisplayMedia({
+          video: { frameRate: { ideal: 30, max: 30 } },
+          audio: true,
+        });
+
+        const screenTrack = displayStream.getVideoTracks()[0] || null;
+        if (!screenTrack) {
+          displayStream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+
+        let stopped = false;
+        screenTrack.onended = () => {
+          if (stopped) return;
+          stopped = true;
+          void stopLocalScreenShare(displayStream);
+        };
+
+        setScreenStream(displayStream);
+        setIsScreenSharing(true);
+        setRemoteScreenSharer(null);
+        setParticipants((prev) =>
+          prev.map((p) => (p.id === "user-current" ? { ...p, isScreenSharing: true } : p))
+        );
+
+        await webrtcServiceRef.current?.setScreenTrack(screenTrack);
+        stompServiceRef.current?.sendSignal({
+          type: "screen-share",
+          senderId: myId,
+          senderName: displayName,
+          isScreenSharing: true,
+        });
+        setToastMessage(
+          isVietnamese
+            ? "Đang chia sẻ màn hình cho mọi người trong phòng"
+            : "Sharing your screen with everyone in the room"
+        );
+      } catch (err) {
+        console.warn("Screen share cancelled or not allowed:", err);
+      }
+    } else {
+      await stopLocalScreenShare(screenStream);
     }
   };
 
@@ -1211,26 +1508,66 @@ function MeetingRoomInner() {
     }
   };
 
-  const handleLeaveMeeting = () => {
+  // Back arrow (<): step out temporarily to dashboard while staying in this active meeting (locks creating/joining other rooms)
+  const handleMinimizeMeeting = () => {
+    enterMeeting({
+      roomId,
+      meetingMongoId: meetingMongoId || undefined,
+      title: meetingTitle,
+      displayName,
+      isHost,
+      participantId: participantId || undefined,
+    });
+    minimizeMeeting();
+    router.push("/meetings");
+  };
+
+  // Red button: "all" ends the meeting for everyone; "self" leaves only current user (auto-closes if room becomes empty)
+  const handleLeaveMeeting = async (mode: "self" | "all" = "self") => {
     const targetRoomKey = meetingMongoId || roomId;
-    if (participantId) {
-      participantApi.leaveMeeting(targetRoomKey, participantId).catch(() => {});
-    }
+    const myId = participantId || clientPeerIdRef.current;
+
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
       mediaRecorderRef.current.stop();
     }
     if (recTimerRef.current) {
       clearInterval(recTimerRef.current);
     }
-    if (localStream) {
-      localStream.getTracks().forEach((track) => track.stop());
+
+    if (screenStreamRef.current) {
+      stompServiceRef.current?.sendSignal({
+        type: "screen-share-stop",
+        senderId: myId,
+        senderName: displayName,
+        isScreenSharing: false,
+      });
+      screenStreamRef.current.getTracks().forEach((track) => track.stop());
     }
-    if (screenStream) {
-      screenStream.getTracks().forEach((track) => track.stop());
+
+    const shouldEndRoom = mode === "all" || (isHost && participants.length <= 1);
+    if (shouldEndRoom) {
+      stompServiceRef.current?.sendSignal({
+        type: "room-ended",
+        senderId: myId,
+        senderName: displayName,
+      });
+      await meetingApi.endMeeting(targetRoomKey).catch(async () => {
+        if (participantId) {
+          await participantApi.leaveMeeting(targetRoomKey, participantId).catch(() => {});
+        }
+      });
+    } else if (participantId) {
+      // Backend ParticipantService.leaveMeeting also auto-closes the room if remainingActive == 0
+      await participantApi.leaveMeeting(targetRoomKey, participantId).catch(() => {});
+    }
+
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((track) => track.stop());
     }
     webrtcServiceRef.current?.destroy();
     stompServiceRef.current?.disconnect();
-    router.push("/dashboard");
+    clearActiveMeeting();
+    router.push("/meetings");
   };
 
   // Real Meeting Video & Audio Recording with MediaRecorder API
@@ -1263,8 +1600,9 @@ function MeetingRoomInner() {
         };
 
         recorder.onstop = async () => {
-          const blob = new Blob(recordedChunksRef.current, { type: mimeType });
-          const url = URL.createObjectURL(blob);
+          const baseMimeType = mimeType.split(";")[0] || "video/webm";
+          const ext = baseMimeType.includes("mp4") ? "mp4" : "webm";
+          const blob = new Blob(recordedChunksRef.current, { type: baseMimeType });
           const elapsedSecs = recStartedAtRef.current
             ? Math.max(1, Math.round((Date.now() - recStartedAtRef.current) / 1000))
             : 0;
@@ -1272,22 +1610,10 @@ function MeetingRoomInner() {
             .toString()
             .padStart(2, "0")}:${(elapsedSecs % 60).toString().padStart(2, "0")}`;
 
-          // 1. Download file directly to user device
-          const a = document.createElement("a");
-          a.style.display = "none";
-          a.href = url;
-          a.download = `meetspace-${roomId}-${Date.now()}.webm`;
-          document.body.appendChild(a);
-          a.click();
-          setTimeout(() => {
-            document.body.removeChild(a);
-            window.URL.revokeObjectURL(url);
-          }, 100);
-
-          // 2. Upload to MongoDB backend storage
+          // Save recording directly to Backend Recordings Library (no forced local auto-download)
           try {
             const formData = new FormData();
-            formData.append("file", blob, `meetspace-${roomId}.webm`);
+            formData.append("file", blob, `meetspace-${roomId}.${ext}`);
             formData.append("meetingId", roomId);
             formData.append("title", meetingTitle);
             formData.append("hostName", displayName);
@@ -1296,15 +1622,27 @@ function MeetingRoomInner() {
             await recordingsApi.uploadRecording(formData);
             setToastMessage(
               isVietnamese
-                ? "Đã lưu bản ghi hình vào Thư viện và Tải về máy thành công!"
-                : "Recording saved to Library & Downloaded successfully!"
+                ? "Đã lưu bản ghi vào trang Bản ghi! Bạn có thể xem lại hoặc tải về tại mục Bản ghi."
+                : "Recording saved to your Recordings library! You can watch or download it anytime."
             );
           } catch (uploadErr) {
             console.warn("Upload recording error:", uploadErr);
+            // Only fall back to local download if server upload failed so the recording isn't lost
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.style.display = "none";
+            a.href = url;
+            a.download = `meetspace-${roomId}-${Date.now()}.${ext}`;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => {
+              document.body.removeChild(a);
+              window.URL.revokeObjectURL(url);
+            }, 150);
             setToastMessage(
               isVietnamese
-                ? "Đã tải video về máy, nhưng không tải lên được kho lưu trữ máy chủ."
-                : "Downloaded locally, but failed to upload recording to server."
+                ? "Không thể tải bản ghi lên máy chủ, đã tự động lưu bản sao dự phòng về máy."
+                : "Could not upload to server; saved a backup copy to your device."
             );
           }
         };
@@ -1365,6 +1703,133 @@ function MeetingRoomInner() {
     }
   };
 
+  // Conflict Guard: user stepped out via Back arrow (<) from another active meeting -> block entering a second room
+  if (isConflictingActiveRoom && activeMeeting) {
+    return (
+      <div className="min-h-screen w-full studio-canvas text-ink flex flex-col items-center justify-center p-6">
+        <div className="max-w-md w-full bg-paper border border-line rounded-2xl p-8 space-y-5 shadow-lg">
+          <span className="inline-flex items-center gap-2 font-mono text-xs px-2.5 py-1 rounded-md bg-coral-soft text-[#A34B42] dark:text-[#E59990] border border-coral/30">
+            <span className="w-2 h-2 rounded-full bg-coral animate-pulse" />
+            {isVietnamese ? "Đang trong cuộc họp khác" : "Already in another meeting"}
+          </span>
+          <h1 className="text-xl font-bold text-ink leading-snug">
+            {isVietnamese
+              ? `Bạn đang ở trong phòng "${activeMeeting.title}"`
+              : `You are currently in "${activeMeeting.title}"`}
+          </h1>
+          <p className="text-sm text-ink-soft leading-relaxed">
+            {isVietnamese
+              ? `Không thể tham gia phòng ${roomId} khi bạn chưa kết thúc hoặc rời khỏi cuộc họp ${activeMeeting.roomId}.`
+              : `You cannot join ${roomId} until you return to or end your current meeting (${activeMeeting.roomId}).`}
+          </p>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-2">
+            <Button
+              variant="accent"
+              onClick={() =>
+                router.push(
+                  `/meeting/${encodeURIComponent(activeMeeting.roomId)}?title=${encodeURIComponent(
+                    activeMeeting.title
+                  )}`
+                )
+              }
+              className="flex-1 text-xs"
+            >
+              {isVietnamese ? "Quay lại phòng đang họp" : "Return to active room"}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={async () => {
+                await endOrLeaveActiveMeeting();
+              }}
+              className="flex-1 text-xs"
+            >
+              {activeMeeting.isHost
+                ? isVietnamese
+                  ? "Đóng phòng cũ"
+                  : "End previous room"
+                : isVietnamese
+                ? "Rời phòng cũ"
+                : "Leave previous room"}
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Scheduled meeting hasn't reached its start time yet -> countdown & auto-enter
+  if (roomIssue === "not_started") {
+    const startMs = scheduledStartAtIso ? new Date(scheduledStartAtIso).getTime() : 0;
+    const remSec = startMs ? Math.max(0, Math.ceil((startMs - countdownNowMs) / 1000)) : 0;
+    const hrs = Math.floor(remSec / 3600);
+    const mins = Math.floor((remSec % 3600) / 60);
+    const secs = remSec % 60;
+    const countdownLabel = `${String(hrs).padStart(2, "0")}:${String(mins).padStart(
+      2,
+      "0"
+    )}:${String(secs).padStart(2, "0")}`;
+    const startFormatted = scheduledStartAtIso
+      ? new Date(scheduledStartAtIso).toLocaleString("vi-VN", {
+          hour: "2-digit",
+          minute: "2-digit",
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+        })
+      : "";
+
+    return (
+      <div className="min-h-screen w-full studio-canvas text-ink flex flex-col items-center justify-center p-6">
+        <div className="max-w-md w-full bg-paper border border-line rounded-2xl p-8 space-y-5 text-center shadow-lg">
+          <span className="inline-block font-mono text-xs px-2.5 py-1 rounded-md bg-accent-soft text-accent border border-accent/25">
+            {roomId}
+          </span>
+          <div className="space-y-1.5">
+            <h1 className="text-xl font-bold text-ink leading-snug">{meetingTitle}</h1>
+            <p className="text-sm font-medium text-accent">
+              {isVietnamese ? "Phòng họp chưa tới giờ mở" : "This meeting hasn't started yet"}
+            </p>
+          </div>
+
+          {startMs > 0 && (
+            <div className="py-4 px-5 rounded-2xl bg-paper-deep/70 border border-line space-y-1">
+              <span className="text-[11px] uppercase tracking-wider font-semibold text-ink-soft block">
+                {isVietnamese ? "Tự động mở phòng sau" : "Opens automatically in"}
+              </span>
+              <div className="font-mono text-3xl font-bold text-ink tabular-nums">
+                {countdownLabel}
+              </div>
+              <p className="text-xs text-ink-soft font-mono">{startFormatted}</p>
+            </div>
+          )}
+
+          <p className="text-xs text-ink-soft leading-relaxed">
+            {isVietnamese
+              ? "Hệ thống sẽ tự động mở phòng đúng giờ hẹn và tự động đóng khi hết thời gian cuộc họp."
+              : "The room will open automatically at the scheduled time and close when the slot ends."}
+          </p>
+
+          <div className="flex items-center gap-3 pt-1">
+            <Button
+              variant="accent"
+              onClick={() => router.push("/meetings")}
+              className="flex-1 text-xs"
+            >
+              {isVietnamese ? "Về danh sách họp" : "Back to meetings"}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => router.push("/schedule")}
+              className="flex-1 text-xs"
+            >
+              {isVietnamese ? "Xem lịch họp" : "View schedule"}
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Boundary states: Not Found / Ended / Room Full / Rejected by Host
   if (roomIssue !== "none") {
     const issueMap = {
@@ -1407,15 +1872,15 @@ function MeetingRoomInner() {
     };
     const info = issueMap[roomIssue];
     return (
-      <div className="min-h-screen w-full bg-room text-white flex flex-col items-center justify-center p-6">
-        <div className="max-w-md w-full bg-room-soft border border-white/12 rounded-2xl p-8 space-y-5 shadow-2xl">
-          <span className="inline-block font-mono text-xs px-2.5 py-1 rounded-md bg-danger/20 text-danger border border-danger/30">
+      <div className="min-h-screen w-full studio-canvas text-ink flex flex-col items-center justify-center p-6">
+        <div className="max-w-md w-full bg-paper border border-line rounded-2xl p-8 space-y-5 shadow-lg">
+          <span className="inline-block font-mono text-xs px-2.5 py-1 rounded-md bg-coral-soft text-[#A34B42] dark:text-[#E59990] border border-coral/30">
             {roomId}
           </span>
-          <h1 className="text-xl font-bold text-white leading-snug">
+          <h1 className="text-xl font-bold text-ink leading-snug">
             {info.title}
           </h1>
-          <p className="text-sm text-white/65 leading-relaxed">{info.desc}</p>
+          <p className="text-sm text-ink-soft leading-relaxed">{info.desc}</p>
           <div className="flex items-center gap-3 pt-2">
             <Button variant="accent" onClick={() => router.push("/meetings")} className="flex-1 text-xs">
               {isVietnamese ? "Về danh sách họp" : "Back to meetings"}
@@ -1423,7 +1888,7 @@ function MeetingRoomInner() {
             <Button
               variant="outline"
               onClick={() => router.push("/join")}
-              className="flex-1 text-xs bg-white/8 text-white border-white/15 hover:bg-white/15 shadow-none"
+              className="flex-1 text-xs"
             >
               {isVietnamese ? "Nhập mã khác" : "Enter another code"}
             </Button>
@@ -1436,22 +1901,22 @@ function MeetingRoomInner() {
   // Waiting Room View for Attendees waiting for Host approval
   if (isInWaitingRoom) {
     return (
-      <div className="min-h-screen w-full bg-room text-white flex flex-col items-center justify-center p-6 relative overflow-hidden">
-        <div className="max-w-md w-full bg-room-soft border border-white/12 rounded-2xl p-8 flex flex-col items-center text-center space-y-6 relative z-10 shadow-2xl">
-          <div className="w-12 h-12 rounded-full bg-accent/20 border border-accent/40 flex items-center justify-center">
+      <div className="min-h-screen w-full studio-canvas text-ink flex flex-col items-center justify-center p-6 relative overflow-hidden">
+        <div className="max-w-md w-full bg-paper border border-line rounded-2xl p-8 flex flex-col items-center text-center space-y-6 relative z-10 shadow-lg">
+          <div className="w-12 h-12 rounded-full bg-accent-soft border border-accent/25 flex items-center justify-center">
             <span className="w-3 h-3 rounded-full bg-accent animate-pulse" />
           </div>
 
           <div className="space-y-1">
-            <h2 className="text-xl font-bold text-white tracking-tight">{meetingTitle}</h2>
-            <p className="font-mono text-xs text-white/55">{roomId}</p>
+            <h2 className="text-xl font-bold text-ink tracking-tight">{meetingTitle}</h2>
+            <p className="font-mono text-xs text-ink-soft">{roomId}</p>
           </div>
 
-          <div className="p-4 rounded-xl bg-room border border-white/10 w-full space-y-1.5 text-left">
-            <p className="text-xs font-semibold text-white">
+          <div className="p-4 rounded-xl bg-paper-deep/60 border border-line w-full space-y-1.5 text-left">
+            <p className="text-xs font-semibold text-ink">
               {isVietnamese ? "Vui lòng đợi trong phòng chờ" : "Please wait in the waiting room"}
             </p>
-            <p className="text-xs text-white/65 leading-relaxed">
+            <p className="text-xs text-ink-soft leading-relaxed">
               {isVietnamese
                 ? "Chủ phòng đã bật chế độ phòng chờ. Bạn sẽ được tự động đưa vào cuộc họp ngay khi được duyệt..."
                 : "The host has enabled the waiting room. You will automatically join as soon as you are admitted..."}
@@ -1459,7 +1924,7 @@ function MeetingRoomInner() {
           </div>
 
           {/* User Self Camera Preview while waiting */}
-          <div className="w-56 h-36 rounded-xl bg-room overflow-hidden relative border border-white/15 flex items-center justify-center">
+          <div className="w-56 h-36 rounded-xl bg-paper-deep overflow-hidden relative border border-line flex items-center justify-center">
             {localStream && !isCameraOff ? (
               <video
                 ref={(el) => {
@@ -1471,7 +1936,7 @@ function MeetingRoomInner() {
                 className="w-full h-full object-cover -scale-x-100"
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-xs text-white/55">
+              <div className="w-full h-full flex items-center justify-center text-xs text-ink-soft">
                 {isVietnamese ? "Camera đã tắt" : "Camera off"}
               </div>
             )}
@@ -1481,14 +1946,14 @@ function MeetingRoomInner() {
             <Button
               onClick={handleToggleMic}
               variant="outline"
-              className="flex-1 bg-white/8 border-white/15 text-white hover:bg-white/15 text-xs h-10 shadow-none"
+              className="flex-1 text-xs h-10"
             >
               {isMuted ? (isVietnamese ? "Bật Mic" : "Unmute") : (isVietnamese ? "Tắt Mic" : "Mute")}
             </Button>
             <Button
               onClick={handleToggleCamera}
               variant="outline"
-              className="flex-1 bg-white/8 border-white/15 text-white hover:bg-white/15 text-xs h-10 shadow-none"
+              className="flex-1 text-xs h-10"
             >
               {isCameraOff ? (isVietnamese ? "Bật Cam" : "Start Cam") : (isVietnamese ? "Tắt Cam" : "Stop Cam")}
             </Button>
@@ -1507,7 +1972,7 @@ function MeetingRoomInner() {
   }
 
   return (
-    <div className="room-surface flex flex-col h-screen w-full bg-room text-white overflow-hidden select-none relative">
+    <div className="flex flex-col h-screen w-full studio-canvas text-ink overflow-hidden select-none relative">
       {/* Top Header */}
       <MeetingHeader
         meetingTitle={meetingTitle}
@@ -1524,6 +1989,7 @@ function MeetingRoomInner() {
         canModerate={isHost}
         isRoomLocked={isRoomLocked}
         onToggleLock={handleToggleRoomLock}
+        onMinimize={handleMinimizeMeeting}
       />
 
       {/* Main Conference Content & Right Collapsible Panels */}
@@ -1539,6 +2005,7 @@ function MeetingRoomInner() {
             screenSharerName={displayName}
             localStream={localStream}
             screenStream={screenStream}
+            remoteScreenSharer={remoteScreenSharer}
             remoteStreams={remoteStreams}
           />
         </div>
@@ -1626,6 +2093,7 @@ function MeetingRoomInner() {
         activePollsCount={polls.filter((p) => !p.closed).length}
         onTriggerReaction={handleTriggerReaction}
         onLeaveMeeting={handleLeaveMeeting}
+        isHost={isHost}
         isRecording={isRecording}
         onToggleRecording={handleToggleRecording}
         recordingDurationSeconds={recDuration}
@@ -1635,15 +2103,15 @@ function MeetingRoomInner() {
       {networkStatus !== "ok" && (
         <div
           role="status"
-          className={`absolute top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full border text-xs font-medium flex items-center gap-2 shadow-lg ${
+          className={`absolute top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full border text-xs font-medium flex items-center gap-2 shadow-md ${
             networkStatus === "reconnecting"
-              ? "bg-room-soft border-accent/60 text-white"
-              : "bg-room-soft border-moss/60 text-white"
+              ? "bg-paper border-coral/50 text-ink"
+              : "bg-paper border-moss/50 text-ink"
           }`}
         >
           <span
             className={`w-2 h-2 rounded-full ${
-              networkStatus === "reconnecting" ? "bg-accent animate-pulse" : "bg-moss"
+              networkStatus === "reconnecting" ? "bg-coral animate-pulse" : "bg-moss"
             }`}
           />
           <span>
@@ -1660,19 +2128,19 @@ function MeetingRoomInner() {
 
       {/* Floating Status Notification Toast */}
       {toastMessage && networkStatus === "ok" && (
-        <div className="bg-room-soft border border-white/15 absolute top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-white text-xs flex items-center gap-2 shadow-lg">
-          <span className="w-2 h-2 rounded-full bg-moss" />
+        <div className="bg-paper border border-line absolute top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-ink text-xs flex items-center gap-2 shadow-md">
+          <span className="w-2 h-2 rounded-full bg-accent" />
           <span className="font-medium">{toastMessage}</span>
         </div>
       )}
 
       {/* Device Notice Pill when Hardware Blocked/Unavailable */}
       {mediaError && (
-        <div className="bg-room-soft border border-danger/50 absolute bottom-22 left-4 z-40 max-w-sm px-4 py-3 rounded-xl text-white text-xs shadow-lg">
-          <span className="text-[11px] font-semibold text-danger block mb-0.5">
+        <div className="bg-paper border border-coral/45 absolute bottom-22 left-4 z-40 max-w-sm px-4 py-3 rounded-xl text-ink text-xs shadow-md">
+          <span className="text-[11px] font-semibold text-[#A34B42] dark:text-[#E59990] block mb-0.5">
             {isVietnamese ? "Thiết bị âm thanh / hình ảnh" : "Audio / Video notice"}
           </span>
-          <p className="text-white/80 leading-relaxed">{mediaError}</p>
+          <p className="text-ink-soft leading-relaxed">{mediaError}</p>
         </div>
       )}
     </div>
@@ -1683,10 +2151,10 @@ export default function MeetingRoomPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="flex items-center justify-center h-screen bg-room text-white">
+        <div className="flex items-center justify-center h-screen studio-canvas text-ink">
           <div className="flex flex-col items-center gap-3">
             <span className="w-2.5 h-2.5 rounded-full bg-accent animate-pulse" />
-            <span className="text-xs text-white/70">
+            <span className="text-xs text-ink-soft">
               Đang khởi tạo phòng họp...
             </span>
           </div>

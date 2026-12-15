@@ -8,16 +8,21 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.ResourceRegion;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpRange;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/recordings")
@@ -56,25 +61,57 @@ public class RecordingController {
     }
 
     @GetMapping("/{id}/stream")
-    @Operation(summary = "Stream recorded video file directly to video player")
-    public ResponseEntity<Resource> streamRecording(@PathVariable final String id) {
+    @Operation(summary = "Stream recorded video file with HTTP byte-range support for in-browser playback")
+    public ResponseEntity<ResourceRegion> streamRecording(
+            @PathVariable final String id,
+            @RequestHeader final HttpHeaders headers
+    ) throws IOException {
         final Resource resource = recordingService.getRecordingResource(id);
+        final long contentLength = resource.contentLength();
         final String contentType = recordingService.getContentType(id);
+        final MediaType mediaType = MediaTypeFactory.getMediaType(resource)
+                .orElseGet(() -> {
+                    try {
+                        return MediaType.parseMediaType(contentType);
+                    } catch (Exception ex) {
+                        return MediaType.parseMediaType("video/webm");
+                    }
+                });
 
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(contentType))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"recording.webm\"")
-                .body(resource);
+        final List<HttpRange> ranges = headers.getRange();
+        final long chunkSize = 2 * 1024 * 1024L; // 2MB streaming chunk
+
+        if (ranges.isEmpty()) {
+            final ResourceRegion fullRegion = new ResourceRegion(resource, 0, contentLength);
+            return ResponseEntity.status(HttpStatus.OK)
+                    .contentType(mediaType)
+                    .header(HttpHeaders.ACCEPT_RANGES, "bytes")
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + recordingService.getDownloadFileName(id) + "\"")
+                    .body(fullRegion);
+        }
+
+        final HttpRange range = ranges.get(0);
+        final long start = range.getRangeStart(contentLength);
+        final long end = range.getRangeEnd(contentLength);
+        final long rangeLength = Math.min(chunkSize, end - start + 1);
+        final ResourceRegion region = new ResourceRegion(resource, start, rangeLength);
+
+        return ResponseEntity.status(HttpStatus.PARTIAL_CONTENT)
+                .contentType(mediaType)
+                .header(HttpHeaders.ACCEPT_RANGES, "bytes")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + recordingService.getDownloadFileName(id) + "\"")
+                .body(region);
     }
 
     @GetMapping("/{id}/download")
     @Operation(summary = "Download recorded video file")
     public ResponseEntity<Resource> downloadRecording(@PathVariable final String id) {
         final Resource resource = recordingService.getRecordingResource(id);
+        final String downloadName = recordingService.getDownloadFileName(id);
 
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"meetspace-recording.webm\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + downloadName + "\"")
                 .body(resource);
     }
 

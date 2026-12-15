@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="room"], [data-theme="room"] *));
 
 @layer base {
   :root {
@@ -100,17 +101,6 @@
     --ticket-live-bg: #342422;
     --ticket-live-stub: #3F2B28;
     --ticket-done-stub: #302925;
-  }
-
-  .room-surface {
-    --paper: #F1EAE2;
-    --paper-deep: #302925;
-    --ink: #352B27;
-    --ink-soft: #AA9C93;
-    --color-paper: #F1EAE2;
-    --color-paper-deep: #302925;
-    --color-ink: #352B27;
-    --color-ink-soft: #AA9C93;
   }
 }
 

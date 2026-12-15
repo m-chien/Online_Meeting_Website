@@ -9,6 +9,7 @@ import {
   Hand,
   Crown,
   Video,
+  Monitor,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { VoiceWaveBars } from "@/components/ui/brand-icons";
@@ -22,6 +23,7 @@ interface VideoTileProps {
   onPin?: () => void;
   isSelf?: boolean;
   mediaStream?: MediaStream | null;
+  hideVideo?: boolean;
 }
 
 export function VideoTile({
@@ -30,29 +32,73 @@ export function VideoTile({
   onPin,
   isSelf,
   mediaStream,
+  hideVideo = false,
 }: VideoTileProps) {
   const { t, isVietnamese } = useLanguage();
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
+  const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const [hasLiveFrame, setHasLiveFrame] = React.useState(false);
-  const [autoplayMutedFallback, setAutoplayMutedFallback] = React.useState(false);
+  const [audioBlockedStream, setAudioBlockedStream] = React.useState<MediaStream | null>(null);
+  const audioBlocked = Boolean(mediaStream && audioBlockedStream === mediaStream);
   const isSpeaking = participant.isSpeaking;
+  const shouldRenderVideo = Boolean(mediaStream && !participant.isCameraOff && !hideVideo);
 
+  // Dedicated remote audio playback — ALWAYS active even when camera is off!
+  React.useEffect(() => {
+    const audioEl = audioRef.current;
+    if (!audioEl || isSelf) return;
+
+    if (!mediaStream) {
+      audioEl.srcObject = null;
+      return;
+    }
+
+    audioEl.srcObject = mediaStream;
+    audioEl.muted = false;
+
+    const tryPlayAudio = async () => {
+      try {
+        await audioEl.play();
+        setAudioBlockedStream(null);
+      } catch {
+        setAudioBlockedStream(mediaStream);
+      }
+    };
+
+    const handleAudioTrackReady = () => {
+      audioEl.srcObject = mediaStream;
+      void tryPlayAudio();
+    };
+
+    mediaStream.addEventListener("addtrack", handleAudioTrackReady);
+    mediaStream.getAudioTracks().forEach((at) => {
+      at.addEventListener("unmute", handleAudioTrackReady);
+    });
+
+    void tryPlayAudio();
+
+    return () => {
+      mediaStream.removeEventListener("addtrack", handleAudioTrackReady);
+      mediaStream.getAudioTracks().forEach((at) => {
+        at.removeEventListener("unmute", handleAudioTrackReady);
+      });
+    };
+  }, [mediaStream, isSelf]);
+
+  // Video-only playback (always muted so audio plays cleanly via <audio> without echo)
   React.useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
 
-    if (mediaStream && !participant.isCameraOff) {
+    if (shouldRenderVideo && mediaStream) {
       el.srcObject = mediaStream;
+      el.muted = true;
       setHasLiveFrame(el.videoWidth > 0);
       const tryPlay = async () => {
         try {
           await el.play();
         } catch {
-          if (!isSelf && !el.muted) {
-            el.muted = true;
-            setAutoplayMutedFallback(true);
-            await el.play().catch(() => {});
-          }
+          // Ignore muted autoplay race
         }
         if (el.videoWidth > 0) setHasLiveFrame(true);
       };
@@ -79,41 +125,47 @@ export function VideoTile({
       el.srcObject = null;
       setHasLiveFrame(false);
     }
-  }, [mediaStream, participant.isCameraOff, isSelf]);
+  }, [mediaStream, shouldRenderVideo]);
 
   return (
     <div
-      className={`relative w-full h-full min-h-[195px] rounded-2xl overflow-hidden bg-room-soft flex flex-col justify-between p-3.5 transition-all select-none group border ${
+      className={`relative w-full h-full min-h-[195px] rounded-2xl overflow-hidden bg-paper-deep flex flex-col justify-between p-3.5 transition-all select-none group border shadow-xs ${
         isSpeaking
-          ? "border-[#73B39F] ring-2 ring-[#73B39F]/35"
-          : "border-white/12 hover:border-white/25"
+          ? "border-accent ring-2 ring-accent/35"
+          : "border-line hover:border-accent/40"
       }`}
     >
-      {/* Video Stream or Avatar Fallback */}
-      {participant.isCameraOff ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-room-soft">
-          <Avatar className="w-20 h-20 sm:w-24 sm:h-24 border border-white/15 relative z-10">
+      {/* Dedicated remote audio element — always mounted even when camera is off */}
+      {!isSelf && <audio ref={audioRef} autoPlay playsInline className="hidden" />}
+
+      {/* Video Stream or Ceramic Avatar Fallback */}
+      {participant.isCameraOff || hideVideo ? (
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-paper-deep">
+          <div className="studio-blueprint-grid absolute inset-0 opacity-60 pointer-events-none" />
+          <Avatar className="w-20 h-20 sm:w-24 sm:h-24 border-2 border-paper relative z-10 shadow-sm">
             {participant.avatar ? (
               <AvatarImage src={participant.avatar} alt={participant.name} />
             ) : null}
-            <AvatarFallback className="bg-[#2E6254] text-white text-xl font-bold">
+            <AvatarFallback className="bg-accent text-accent-ink text-xl font-bold">
               {getInitials(participant.name)}
             </AvatarFallback>
           </Avatar>
-          <span className="text-white/70 text-xs mt-3.5 flex items-center gap-1.5 relative z-10 bg-black/45 px-3 py-1 rounded-full">
-            <VideoOff className="w-3.5 h-3.5 text-danger" />
-            {t.cameraDisabledNotice}
-          </span>
+          {!hideVideo && (
+            <span className="text-ink-soft text-xs mt-3.5 flex items-center gap-1.5 relative z-10 bg-paper/90 border border-line px-3 py-1 rounded-full">
+              <VideoOff className="w-3.5 h-3.5 text-coral" />
+              {t.cameraDisabledNotice}
+            </span>
+          )}
         </div>
       ) : mediaStream ? (
-        <div className="absolute inset-0 z-0 bg-room-soft flex items-center justify-center overflow-hidden">
+        <div className="absolute inset-0 z-0 bg-paper-deep flex items-center justify-center overflow-hidden">
           {!hasLiveFrame && (
-            <div className="absolute inset-0 z-0 flex flex-col items-center justify-center bg-room-soft">
-              <Avatar className="w-20 h-20 sm:w-24 sm:h-24 border border-white/15">
+            <div className="absolute inset-0 z-0 flex flex-col items-center justify-center bg-paper-deep">
+              <Avatar className="w-20 h-20 sm:w-24 sm:h-24 border-2 border-paper">
                 {participant.avatar ? (
                   <AvatarImage src={participant.avatar} alt={participant.name} />
                 ) : null}
-                <AvatarFallback className="bg-white/10 text-white text-xl font-semibold">
+                <AvatarFallback className="bg-accent text-accent-ink text-xl font-bold">
                   {getInitials(participant.name)}
                 </AvatarFallback>
               </Avatar>
@@ -123,7 +175,7 @@ export function VideoTile({
             ref={videoRef}
             autoPlay
             playsInline
-            muted={isSelf || autoplayMutedFallback}
+            muted
             onLoadedData={(e) => {
               if (e.currentTarget.videoWidth > 0) setHasLiveFrame(true);
             }}
@@ -137,33 +189,40 @@ export function VideoTile({
               isSelf ? "-scale-x-100" : ""
             } ${hasLiveFrame ? "opacity-100" : "opacity-0"}`}
           />
-          {autoplayMutedFallback && !isSelf && (
-            <button
-              type="button"
-              onClick={() => {
-                if (videoRef.current) {
-                  videoRef.current.muted = false;
-                  void videoRef.current.play().catch(() => {});
-                }
-                setAutoplayMutedFallback(false);
-              }}
-              className="relative z-20 px-3 py-1.5 rounded-full bg-accent text-white text-xs font-medium cursor-pointer shadow-md"
-            >
-              {isVietnamese ? "Chạm để bật tiếng" : "Tap to unmute audio"}
-            </button>
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/25 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/20 pointer-events-none" />
         </div>
       ) : (
-        <div className="absolute inset-0 z-0 flex flex-col items-center justify-center bg-room-soft">
-          <Avatar className="w-20 h-20 sm:w-24 sm:h-24 border border-white/15">
+        <div className="absolute inset-0 z-0 flex flex-col items-center justify-center bg-paper-deep">
+          <div className="studio-blueprint-grid absolute inset-0 opacity-60 pointer-events-none" />
+          <Avatar className="w-20 h-20 sm:w-24 sm:h-24 border-2 border-paper relative z-10 shadow-sm">
             {participant.avatar ? (
               <AvatarImage src={participant.avatar} alt={participant.name} />
             ) : null}
-            <AvatarFallback className="bg-[#2E6254] text-white text-xl font-bold">
+            <AvatarFallback className="bg-accent text-accent-ink text-xl font-bold">
               {getInitials(participant.name)}
             </AvatarFallback>
           </Avatar>
+        </div>
+      )}
+
+      {/* Unblock audio button if browser autoplay blocked remote sound (works even when camera is off) */}
+      {audioBlocked && !isSelf && mediaStream && (
+        <div className="absolute inset-x-0 bottom-14 z-20 flex justify-center pointer-events-none">
+          <button
+            type="button"
+            onClick={() => {
+              if (audioRef.current) {
+                audioRef.current.muted = false;
+                void audioRef.current
+                  .play()
+                  .then(() => setAudioBlockedStream(null))
+                  .catch(() => {});
+              }
+            }}
+            className="pointer-events-auto px-3.5 py-1.5 rounded-full bg-accent text-accent-ink text-xs font-semibold cursor-pointer shadow-md"
+          >
+            {isVietnamese ? "Chạm để bật tiếng" : "Tap to unmute audio"}
+          </button>
         </div>
       )}
 
@@ -171,28 +230,35 @@ export function VideoTile({
       <div className="relative z-10 flex items-center justify-between w-full">
         <div className="flex items-center gap-1.5 flex-wrap">
           {participant.isHandRaised && (
-            <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-accent text-white text-[11px] font-medium">
+            <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-accent text-accent-ink text-[11px] font-semibold shadow-xs">
               <Hand className="w-3 h-3" />
               <span>{isVietnamese ? "Giơ tay" : "Raised hand"}</span>
             </div>
           )}
 
           {participant.role === "Host" && (
-            <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-sm text-white text-[11px] font-medium">
+            <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-paper/90 border border-line text-ink text-[11px] font-semibold shadow-xs">
               <Crown className="w-3 h-3 text-accent" />
               <span>{t.hostBadge}</span>
             </div>
           )}
 
+          {participant.isScreenSharing && (
+            <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-accent text-accent-ink text-[11px] font-semibold shadow-xs">
+              <Monitor className="w-3 h-3" />
+              <span>{isVietnamese ? "Đang trình chiếu" : "Presenting"}</span>
+            </div>
+          )}
+
           {isSpeaking && (
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-accent text-white text-[11px] font-medium">
-              <VoiceWaveBars className="h-3" barClassName="bg-white" />
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-accent text-accent-ink text-[11px] font-semibold shadow-xs">
+              <VoiceWaveBars className="h-3" barClassName="bg-current" />
               <span>{isVietnamese ? "Đang nói" : "Speaking"}</span>
             </div>
           )}
 
           {isSelf && mediaStream && !participant.isCameraOff && (
-            <div className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-sm text-white/90 text-[11px] font-medium">
+            <div className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-full bg-paper/90 border border-line text-ink text-[11px] font-semibold shadow-xs">
               <Video className="w-3 h-3 text-moss" />
               <span>HD</span>
             </div>
@@ -212,10 +278,10 @@ export function VideoTile({
               ? "Ghim người này"
               : "Pin participant"
           }
-          className={`p-2 rounded-lg transition-opacity cursor-pointer ${
+          className={`p-2 rounded-lg transition-opacity cursor-pointer border ${
             isPinned
-              ? "bg-accent text-white"
-              : "bg-black/55 backdrop-blur-sm text-white/80 hover:text-white opacity-0 group-hover:opacity-100"
+              ? "bg-accent text-accent-ink border-accent"
+              : "bg-paper/85 border-line text-ink hover:bg-paper opacity-0 group-hover:opacity-100"
           }`}
         >
           <Pin className="w-3.5 h-3.5" />
@@ -224,17 +290,17 @@ export function VideoTile({
 
       {/* Bottom Overlay */}
       <div className="relative z-10 flex items-center justify-between w-full">
-        <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-sm text-white text-xs max-w-[80%]">
-          <span className="font-medium truncate">
+        <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-paper/90 border border-line text-ink text-xs max-w-[80%] shadow-xs">
+          <span className="font-semibold truncate">
             {participant.name} {isSelf && `(${t.youBadge})`}
           </span>
         </div>
 
         <div
-          className={`w-7 h-7 rounded-full flex items-center justify-center ${
+          className={`w-7 h-7 rounded-full flex items-center justify-center border shadow-xs ${
             participant.isMuted
-              ? "bg-danger text-white"
-              : "bg-black/60 backdrop-blur-sm text-moss"
+              ? "bg-coral text-coral-ink border-coral"
+              : "bg-paper/90 border-line text-moss"
           }`}
         >
           {participant.isMuted ? (

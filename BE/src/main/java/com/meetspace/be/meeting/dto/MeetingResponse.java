@@ -42,6 +42,10 @@ public class MeetingResponse {
     private Instant updatedAt;
 
     public static MeetingResponse fromEntity(final Meeting meeting) {
+        return fromEntity(meeting, 0);
+    }
+
+    public static MeetingResponse fromEntity(final Meeting meeting, final int participantCount) {
         if (meeting == null) {
             return null;
         }
@@ -65,7 +69,7 @@ public class MeetingResponse {
                 .allowRecording(meeting.isAllowRecording())
                 .locked(meeting.isLocked())
                 .host(UserResponse.fromEntity(meeting.getHost()))
-                .participantCount(0)
+                .participantCount(participantCount)
                 .createdAt(meeting.getCreatedAt())
                 .updatedAt(meeting.getUpdatedAt())
                 .build();

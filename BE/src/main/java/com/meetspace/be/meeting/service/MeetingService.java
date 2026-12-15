@@ -17,8 +17,12 @@ import com.meetspace.be.participant.entity.MeetingParticipant;
 import com.meetspace.be.participant.repository.ParticipantRepository;
 import com.meetspace.be.user.entity.AppUser;
 import com.meetspace.be.user.repository.UserRepository;
+import com.meetspace.be.webrtc.controller.WebRTCWebSocketController;
+import com.meetspace.be.webrtc.dto.WebRTCSignalMessage;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -28,8 +32,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class MeetingService {
@@ -38,6 +47,7 @@ public class MeetingService {
     private final UserRepository userRepository;
     private final ParticipantRepository participantRepository;
     private final PasswordEncoder passwordEncoder;
+    private final WebRTCWebSocketController webRTCWebSocketController;
 
     @Transactional
     public MeetingResponse createInstantMeeting(final String hostId, final CreateInstantMeetingRequest request) {
@@ -119,23 +129,25 @@ public class MeetingService {
         return MeetingResponse.fromEntity(savedMeeting);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public MeetingResponse getMeetingById(final String meetingId) {
         final String key = meetingId != null ? meetingId.trim() : "";
         final Meeting meeting = meetingRepository.findById(key)
                 .or(() -> meetingRepository.findByMeetingCode(key))
                 .or(() -> meetingRepository.findByMeetingCodeIgnoreCase(key))
                 .orElseThrow(() -> new ResourceNotFoundException("Meeting", "id or code", meetingId));
-        return MeetingResponse.fromEntity(meeting);
+        reconcileMeetingLifecycle(meeting, Instant.now());
+        return toResponse(meeting);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public MeetingResponse getMeetingByCode(final String code) {
         final String key = code != null ? code.trim() : "";
         final Meeting meeting = meetingRepository.findByMeetingCode(key)
                 .or(() -> meetingRepository.findByMeetingCodeIgnoreCase(key))
                 .orElseThrow(() -> new ResourceNotFoundException("Meeting", "code", code));
-        return MeetingResponse.fromEntity(meeting);
+        reconcileMeetingLifecycle(meeting, Instant.now());
+        return toResponse(meeting);
     }
 
     @Transactional
@@ -219,30 +231,20 @@ public class MeetingService {
 
     @Transactional
     public MeetingResponse endMeeting(final String meetingId, final String userId) {
-        final Meeting meeting = meetingRepository.findById(meetingId)
+        final String key = meetingId != null ? meetingId.trim() : "";
+        final Meeting meeting = meetingRepository.findById(key)
+                .or(() -> meetingRepository.findByMeetingCode(key))
+                .or(() -> meetingRepository.findByMeetingCodeIgnoreCase(key))
                 .orElseThrow(() -> new ResourceNotFoundException("Meeting", "id", meetingId));
 
         verifyHostPermission(meeting, userId);
 
-        if (meeting.getStatus() == MeetingStatus.SCHEDULED) {
-            throw new BusinessException("INVALID_STATUS", "Cannot end a meeting that has not started yet", HttpStatus.BAD_REQUEST);
-        }
         if (meeting.getStatus() == MeetingStatus.ENDED) {
-            return MeetingResponse.fromEntity(meeting);
+            return toResponse(meeting);
         }
 
-        meeting.setStatus(MeetingStatus.ENDED);
-        meeting.setEndedAt(Instant.now());
-
-        // Update active participants to LEFT
-        participantRepository.findByMeetingAndStatus(meeting, ParticipantStatus.JOINED).forEach(p -> {
-            p.setStatus(ParticipantStatus.LEFT);
-            p.setLeftAt(Instant.now());
-            participantRepository.save(p);
-        });
-
-        final Meeting saved = meetingRepository.save(meeting);
-        return MeetingResponse.fromEntity(saved);
+        closeMeetingAndNotify(meeting, Instant.now(), "Chủ phòng đã kết thúc cuộc họp");
+        return toResponse(meeting);
     }
 
     @Transactional
@@ -276,24 +278,228 @@ public class MeetingService {
         return MeetingResponse.fromEntity(saved);
     }
 
-    @Transactional(readOnly = true)
-    public Page<MeetingResponse> listMeetings(final MeetingStatus status, final String keyword, final Pageable pageable) {
-        if (status != null && keyword != null && !keyword.isBlank()) {
-            return meetingRepository.findByStatusAndKeyword(status, keyword.trim(), pageable).map(MeetingResponse::fromEntity);
-        } else if (status != null) {
-            return meetingRepository.findByStatus(status, pageable).map(MeetingResponse::fromEntity);
-        } else if (keyword != null && !keyword.isBlank()) {
-            return meetingRepository.findByKeyword(keyword.trim(), pageable).map(MeetingResponse::fromEntity);
+    /**
+     * Periodically called by MeetingLifecycleScheduler every 10s:
+     * - Opens SCHEDULED rooms once scheduledStartAt arrives.
+     * - Closes LIVE/SCHEDULED rooms once scheduledEndAt passes and kicks connected clients out.
+     */
+    @Transactional
+    public void reconcileAllScheduledAndLiveMeetings() {
+        final Instant now = Instant.now();
+        final List<Meeting> activeOrScheduled = meetingRepository.findByStatusIn(
+                List.of(MeetingStatus.SCHEDULED, MeetingStatus.LIVE)
+        );
+        for (final Meeting meeting : activeOrScheduled) {
+            reconcileMeetingLifecycle(meeting, now);
         }
-        return meetingRepository.findAll(pageable).map(MeetingResponse::fromEntity);
     }
 
-    @Transactional(readOnly = true)
+    public boolean reconcileMeetingLifecycle(final Meeting meeting, final Instant now) {
+        if (meeting == null) {
+            return false;
+        }
+        if (meeting.getStatus() == MeetingStatus.SCHEDULED) {
+            if (meeting.getScheduledEndAt() != null && !now.isBefore(meeting.getScheduledEndAt())) {
+                closeMeetingAndNotify(meeting, meeting.getScheduledEndAt(), "Hết thời gian cuộc họp đã đặt lịch");
+                return true;
+            }
+            if (meeting.getScheduledStartAt() != null && !now.isBefore(meeting.getScheduledStartAt())) {
+                meeting.setStatus(MeetingStatus.LIVE);
+                if (meeting.getStartedAt() == null) {
+                    meeting.setStartedAt(now);
+                }
+                meetingRepository.save(meeting);
+                log.info("Auto-opened scheduled meeting {} ({})", meeting.getTitle(), meeting.getMeetingCode());
+                return true;
+            }
+        } else if (meeting.getStatus() == MeetingStatus.LIVE) {
+            if (meeting.getScheduledEndAt() != null && !now.isBefore(meeting.getScheduledEndAt())) {
+                closeMeetingAndNotify(meeting, now, "Cuộc họp đã tự động đóng do hết thời gian đặt lịch");
+                log.info("Auto-closed scheduled meeting {} ({}) at end time", meeting.getTitle(), meeting.getMeetingCode());
+                return true;
+            }
+            // Auto-close ghost empty LIVE rooms after a brief 45s join grace window
+            final Instant startRef = meeting.getStartedAt() != null ? meeting.getStartedAt() : meeting.getCreatedAt();
+            if (startRef != null && now.isAfter(startRef.plusSeconds(45))) {
+                final long remainingActive =
+                        participantRepository.countByMeetingAndStatus(meeting, ParticipantStatus.JOINED)
+                        + participantRepository.countByMeetingAndStatus(meeting, ParticipantStatus.WAITING);
+                if (remainingActive == 0) {
+                    closeMeetingAndNotify(meeting, now, "Phòng họp tự động đóng do không còn thành viên nào");
+                    log.info("Auto-closed empty live meeting {} ({})", meeting.getTitle(), meeting.getMeetingCode());
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void closeMeetingAndNotify(final Meeting meeting, final Instant endedAt, final String reason) {
+        meeting.setStatus(MeetingStatus.ENDED);
+        meeting.setEndedAt(endedAt);
+        meetingRepository.save(meeting);
+
+        final Instant now = Instant.now();
+        participantRepository.findByMeetingAndStatus(meeting, ParticipantStatus.JOINED).forEach(p -> {
+            p.setStatus(ParticipantStatus.LEFT);
+            p.setLeftAt(now);
+            participantRepository.save(p);
+        });
+        participantRepository.findByMeetingAndStatus(meeting, ParticipantStatus.WAITING).forEach(p -> {
+            p.setStatus(ParticipantStatus.LEFT);
+            p.setLeftAt(now);
+            participantRepository.save(p);
+        });
+
+        final WebRTCSignalMessage endSignal = WebRTCSignalMessage.builder()
+                .type("room-ended")
+                .senderId("system")
+                .senderName(reason)
+                .build();
+        webRTCWebSocketController.broadcastSystemSignal(meeting.getId(), endSignal);
+        if (meeting.getMeetingCode() != null && !meeting.getMeetingCode().equals(meeting.getId())) {
+            webRTCWebSocketController.broadcastSystemSignal(meeting.getMeetingCode(), endSignal);
+        }
+    }
+
+    @Transactional
+    public Page<MeetingResponse> listMeetings(
+            final String scope,
+            final String optionalUserId,
+            final MeetingStatus status,
+            final String keyword,
+            final Pageable pageable
+    ) {
+        final Instant now = Instant.now();
+
+        if ("mine24h".equalsIgnoreCase(scope) || "mine".equalsIgnoreCase(scope)) {
+            if (optionalUserId == null || optionalUserId.isBlank()) {
+                return Page.empty(pageable);
+            }
+            final AppUser user = userRepository.findById(optionalUserId).orElse(null);
+            if (user == null) {
+                return Page.empty(pageable);
+            }
+
+            final List<Meeting> userMeetings = findUserRelatedMeetings(user);
+            final Instant windowEnd = now.plus(24, ChronoUnit.HOURS);
+            final Instant pastTolerance = now.minus(10, ChronoUnit.MINUTES);
+            final String q = keyword != null ? keyword.trim().toLowerCase() : "";
+
+            final List<Meeting> filtered = new ArrayList<>();
+            for (final Meeting m : userMeetings) {
+                reconcileMeetingLifecycle(m, now);
+
+                if (!q.isEmpty()) {
+                    final String title = m.getTitle() != null ? m.getTitle().toLowerCase() : "";
+                    final String code = m.getMeetingCode() != null ? m.getMeetingCode().toLowerCase() : "";
+                    if (!title.contains(q) && !code.contains(q)) {
+                        continue;
+                    }
+                }
+                if (status != null && m.getStatus() != status) {
+                    continue;
+                }
+
+                if ("mine24h".equalsIgnoreCase(scope)) {
+                    if (m.getStatus() == MeetingStatus.ENDED || m.getStatus() == MeetingStatus.CANCELLED) {
+                        continue;
+                    }
+                    if (m.getStatus() == MeetingStatus.SCHEDULED) {
+                        final Instant startAt = m.getScheduledStartAt();
+                        if (startAt == null || startAt.isBefore(pastTolerance) || startAt.isAfter(windowEnd)) {
+                            continue;
+                        }
+                    }
+                }
+                filtered.add(m);
+            }
+
+            filtered.sort(Comparator
+                    .comparingInt((Meeting m) -> m.getStatus() == MeetingStatus.LIVE ? 0 : m.getStatus() == MeetingStatus.SCHEDULED ? 1 : 2)
+                    .thenComparing(m -> {
+                        if (m.getStatus() == MeetingStatus.SCHEDULED && m.getScheduledStartAt() != null) {
+                            return m.getScheduledStartAt();
+                        }
+                        if (m.getStartedAt() != null) return m.getStartedAt();
+                        return m.getCreatedAt() != null ? m.getCreatedAt() : Instant.EPOCH;
+                    }));
+
+            return toPageResponse(filtered, pageable);
+        }
+
+        final Page<Meeting> rawPage;
+        if (status != null && keyword != null && !keyword.isBlank()) {
+            rawPage = meetingRepository.findByStatusAndKeyword(status, keyword.trim(), pageable);
+        } else if (status != null) {
+            rawPage = meetingRepository.findByStatus(status, pageable);
+        } else if (keyword != null && !keyword.isBlank()) {
+            rawPage = meetingRepository.findByKeyword(keyword.trim(), pageable);
+        } else {
+            rawPage = meetingRepository.findAll(pageable);
+        }
+
+        rawPage.getContent().forEach(m -> reconcileMeetingLifecycle(m, now));
+        return rawPage.map(this::toResponse);
+    }
+
+    @Transactional
     public Page<MeetingResponse> getUserMeetingHistory(final String userId, final Pageable pageable) {
         final AppUser user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
-        return meetingRepository.findByHostAndStatusIn(user, List.of(MeetingStatus.ENDED, MeetingStatus.CANCELLED), pageable)
-                .map(MeetingResponse::fromEntity);
+
+        final Instant now = Instant.now();
+        final List<Meeting> userMeetings = findUserRelatedMeetings(user);
+        final List<Meeting> pastMeetings = new ArrayList<>();
+        for (final Meeting m : userMeetings) {
+            reconcileMeetingLifecycle(m, now);
+            if (m.getStatus() == MeetingStatus.ENDED || m.getStatus() == MeetingStatus.CANCELLED) {
+                pastMeetings.add(m);
+            }
+        }
+
+        pastMeetings.sort(Comparator.comparing((Meeting m) -> {
+            if (m.getEndedAt() != null) return m.getEndedAt();
+            if (m.getStartedAt() != null) return m.getStartedAt();
+            if (m.getScheduledEndAt() != null) return m.getScheduledEndAt();
+            return m.getCreatedAt() != null ? m.getCreatedAt() : Instant.EPOCH;
+        }).reversed());
+
+        return toPageResponse(pastMeetings, pageable);
+    }
+
+    private List<Meeting> findUserRelatedMeetings(final AppUser user) {
+        final Map<String, Meeting> map = new LinkedHashMap<>();
+        for (final Meeting m : meetingRepository.findByHost(user)) {
+            if (m != null && m.getId() != null) {
+                map.put(m.getId(), m);
+            }
+        }
+        for (final MeetingParticipant p : participantRepository.findByUser(user)) {
+            if (p != null && p.getMeeting() != null && p.getMeeting().getId() != null) {
+                map.putIfAbsent(p.getMeeting().getId(), p.getMeeting());
+            }
+        }
+        return new ArrayList<>(map.values());
+    }
+
+    private Page<MeetingResponse> toPageResponse(final List<Meeting> list, final Pageable pageable) {
+        final int start = (int) pageable.getOffset();
+        if (start >= list.size()) {
+            return new PageImpl<>(List.of(), pageable, list.size());
+        }
+        final int end = Math.min(start + pageable.getPageSize(), list.size());
+        final List<MeetingResponse> pageContent = list.subList(start, end).stream()
+                .map(this::toResponse)
+                .toList();
+        return new PageImpl<>(pageContent, pageable, list.size());
+    }
+
+    private MeetingResponse toResponse(final Meeting meeting) {
+        final int count = meeting.getStatus() == MeetingStatus.LIVE
+                ? (int) participantRepository.countByMeetingAndStatus(meeting, ParticipantStatus.JOINED)
+                : (int) participantRepository.countByMeeting(meeting);
+        return MeetingResponse.fromEntity(meeting, count);
     }
 
     private void verifyHostPermission(final Meeting meeting, final String userId) {

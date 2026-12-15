@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Plus, Users, XCircle, Calendar as CalendarIcon, Clock } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight, Plus, Users, XCircle, Calendar as CalendarIcon, Clock, UserPlus, Check } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,9 +16,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { meetingApi, ApiMeeting } from "@/lib/api";
+import { meetingApi, friendApi, ApiMeeting, type ApiFriendRelation } from "@/lib/api";
 import { Meeting } from "@/types";
 import { useLanguage } from "@/lib/i18n";
+import { useActiveMeeting } from "@/lib/active-meeting";
 import {
   getDefaultScheduleSlot,
   getTodayDateInputValue,
@@ -47,7 +49,9 @@ function computeDurationLabel(startIso?: string | null, endIso?: string | null, 
 }
 
 export default function SchedulePage() {
+  const router = useRouter();
   const { t, isVietnamese } = useLanguage();
+  const { isBlockedFromAction, notifyBlocked } = useActiveMeeting();
   const todayStr = getTodayDateInputValue();
   const nowDate = React.useMemo(() => new Date(), []);
 
@@ -64,6 +68,8 @@ export default function SchedulePage() {
   const [startTime, setStartTime] = React.useState(defaultSlot.startTime);
   const [endTime, setEndTime] = React.useState(defaultSlot.endTime);
   const [participantsInput, setParticipantsInput] = React.useState("");
+  const [friends, setFriends] = React.useState<ApiFriendRelation[]>([]);
+  const [friendPickerOpen, setFriendPickerOpen] = React.useState(false);
   const [password, setPassword] = React.useState("");
   const [visibility, setVisibility] = React.useState<"public" | "team" | "private">("team");
   const [formError, setFormError] = React.useState<string | null>(null);
@@ -72,7 +78,7 @@ export default function SchedulePage() {
 
   const loadMeetings = React.useCallback(() => {
     meetingApi
-      .getMeetings({ size: 80 })
+      .getMeetings({ size: 80, scope: "mine" })
       .then((res) => {
         if (res?.content) {
           const mapped: ScheduledEventItem[] = res.content
@@ -128,7 +134,41 @@ export default function SchedulePage() {
 
   React.useEffect(() => {
     loadMeetings();
+    const timer = window.setInterval(loadMeetings, 20_000);
+    return () => window.clearInterval(timer);
   }, [loadMeetings]);
+
+  React.useEffect(() => {
+    if (!scheduleDialogOpen) return;
+    friendApi
+      .getOverview()
+      .then((ov) => {
+        if (ov?.friends) setFriends(ov.friends);
+      })
+      .catch(() => {});
+  }, [scheduleDialogOpen]);
+
+  const toggleFriendEmailInSchedule = (email: string) => {
+    const cleaned = email.trim().toLowerCase();
+    if (!cleaned) return;
+    const current = participantsInput
+      .split(/[,;\s]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const exists = current.some((e) => e.toLowerCase() === cleaned);
+    const next = exists
+      ? current.filter((e) => e.toLowerCase() !== cleaned)
+      : [...current, email.trim()];
+    setParticipantsInput(next.join(", "));
+  };
+
+  const handleJoinLiveSchedule = (roomId: string) => {
+    if (isBlockedFromAction(roomId)) {
+      notifyBlocked(isVietnamese);
+      return;
+    }
+    router.push(`/meeting/${encodeURIComponent(roomId)}`);
+  };
 
   const openScheduleModalForDate = (targetDateKey?: string) => {
     const freshSlot = getDefaultScheduleSlot();
@@ -618,11 +658,28 @@ export default function SchedulePage() {
                             {isVietnamese ? "Hủy lịch" : "Cancel"}
                           </Button>
                         )}
-                        <Link href={`/meeting/${item.roomId}`}>
-                          <Button type="button" size="sm" variant="accent" className="h-8 text-xs">
-                            {isVietnamese ? "Tham gia" : "Join"}
+                        {item.status === "in_progress" ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="live"
+                            onClick={() => handleJoinLiveSchedule(item.roomId)}
+                            className="h-8 text-xs"
+                          >
+                            {isVietnamese ? "Vào phòng" : "Join now"}
                           </Button>
-                        </Link>
+                        ) : item.status === "upcoming" ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-paper border border-line text-[11px] font-medium text-ink-soft">
+                            <Clock className="w-3 h-3 text-accent" />
+                            {isVietnamese ? `Tự mở ${item.startTime}` : `Auto-opens ${item.startTime}`}
+                          </span>
+                        ) : (
+                          <Link href="/history">
+                            <Button type="button" size="sm" variant="outline" className="h-8 text-xs">
+                              {isVietnamese ? "Xem lịch sử" : "History"}
+                            </Button>
+                          </Link>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -708,11 +765,23 @@ export default function SchedulePage() {
                             {isVietnamese ? "Hủy" : "Cancel"}
                           </button>
                         )}
-                        <Link href={`/meeting/${item.roomId}`}>
-                          <span className="font-medium text-accent hover:underline">
-                            {isVietnamese ? "Tham gia" : "Join"}
+                        {item.status === "in_progress" ? (
+                          <button
+                            type="button"
+                            onClick={() => handleJoinLiveSchedule(item.roomId)}
+                            className="font-semibold text-coral hover:underline cursor-pointer"
+                          >
+                            {isVietnamese ? "Vào phòng" : "Join live"}
+                          </button>
+                        ) : item.status === "upcoming" ? (
+                          <span className="text-[11px] font-medium text-ink-soft">
+                            {isVietnamese ? `Tự mở ${item.startTime}` : `Opens ${item.startTime}`}
                           </span>
-                        </Link>
+                        ) : (
+                          <Link href="/history" className="font-medium text-accent hover:underline">
+                            {isVietnamese ? "Đã kết thúc" : "Ended"}
+                          </Link>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -824,16 +893,74 @@ export default function SchedulePage() {
                 </p>
               )}
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-ink block">
-                  {isVietnamese ? "Email người tham gia (cách nhau bởi dấu phẩy)" : "Invite emails"}
-                </label>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-ink block">
+                    {isVietnamese ? "Email người tham gia (cách nhau bởi dấu phẩy)" : "Invite emails"}
+                  </label>
+                  {friends.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setFriendPickerOpen((v) => !v)}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline cursor-pointer"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>
+                        {friendPickerOpen
+                          ? isVietnamese
+                            ? "Ẩn danh sách bạn bè"
+                            : "Hide friends"
+                          : isVietnamese
+                          ? `Chọn từ Bạn bè (${friends.length})`
+                          : `Pick from Friends (${friends.length})`}
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                {friendPickerOpen && friends.length > 0 && (
+                  <div className="max-h-36 overflow-y-auto rounded-xl border border-line bg-paper-deep/45 p-1.5 space-y-1">
+                    {friends.map((rel) => {
+                      const email = rel.user.email || "";
+                      const selected = participantsInput
+                        .toLowerCase()
+                        .split(/[,;\s]+/)
+                        .includes(email.toLowerCase());
+                      return (
+                        <button
+                          key={rel.friendshipId || rel.user.id}
+                          type="button"
+                          onClick={() => toggleFriendEmailInSchedule(email)}
+                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs transition-colors cursor-pointer ${
+                            selected
+                              ? "bg-accent-soft text-accent font-semibold"
+                              : "hover:bg-paper text-ink"
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <span className="block truncate">{rel.user.fullName}</span>
+                            <span className="block text-[11px] text-ink-soft font-mono truncate">
+                              {email}
+                            </span>
+                          </div>
+                          {selected && <Check className="w-3.5 h-3.5 text-accent shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
                 <Input
                   value={participantsInput}
                   onChange={(e) => setParticipantsInput(e.target.value)}
                   placeholder="minh@example.com, lan@example.com"
                   className="text-xs"
                 />
+                <p className="text-[11px] text-ink-soft">
+                  {isVietnamese
+                    ? "Phòng họp sẽ tự động mở đúng giờ bắt đầu và tự đóng khi hết giờ kết thúc."
+                    : "The room will open automatically at start time and close automatically at end time."}
+                </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

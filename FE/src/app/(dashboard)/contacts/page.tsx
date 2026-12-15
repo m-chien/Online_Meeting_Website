@@ -13,6 +13,7 @@ import {
   Users,
   Clock,
   Send,
+  ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,7 @@ import {
 } from "@/components/ui/dialog";
 import { getInitials } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
+import { useActiveMeeting } from "@/lib/active-meeting";
 import {
   friendApi,
   meetingApi,
@@ -40,6 +42,7 @@ import {
 export default function ContactsPage() {
   const router = useRouter();
   const { t, isVietnamese } = useLanguage();
+  const { isBlockedFromAction, notifyBlocked } = useActiveMeeting();
 
   const [tab, setTab] = React.useState<"friends" | "requests" | "discover">("friends");
   const [search, setSearch] = React.useState("");
@@ -60,6 +63,8 @@ export default function ContactsPage() {
   // Gmail Meeting Invite modal
   const [inviteModalOpen, setInviteModalOpen] = React.useState(false);
   const [inviteEmail, setInviteEmail] = React.useState("");
+  const [selectedInviteEmails, setSelectedInviteEmails] = React.useState<string[]>([]);
+  const [friendDropdownOpen, setFriendDropdownOpen] = React.useState(false);
   const [meetings, setMeetings] = React.useState<ApiMeeting[]>([]);
   const [selectedMeetingId, setSelectedMeetingId] = React.useState<string>("");
   const [sendingInvite, setSendingInvite] = React.useState(false);
@@ -103,7 +108,7 @@ export default function ContactsPage() {
   React.useEffect(() => {
     if (!inviteModalOpen) return;
     meetingApi
-      .getMeetings({ size: 20 })
+      .getMeetings({ size: 20, scope: "mine" })
       .then((res) => {
         const list = (res?.content || []).filter(
           (m) => m.status !== "ENDED" && m.status !== "CANCELLED"
@@ -117,12 +122,44 @@ export default function ContactsPage() {
   }, [inviteModalOpen, selectedMeetingId]);
 
   const handleOpenGmailInviteFor = (email?: string) => {
-    setInviteEmail(email || "");
+    if (email) {
+      setSelectedInviteEmails([email]);
+      setInviteEmail(email);
+    } else {
+      setSelectedInviteEmails([]);
+      setInviteEmail("");
+    }
+    setFriendDropdownOpen(false);
     setInvitedSuccess(false);
     setInviteModalOpen(true);
   };
 
+  const toggleFriendForInvite = (email: string) => {
+    const clean = email.trim();
+    if (!clean) return;
+    setSelectedInviteEmails((prev) => {
+      const exists = prev.some((item) => item.toLowerCase() === clean.toLowerCase());
+      const next = exists
+        ? prev.filter((item) => item.toLowerCase() !== clean.toLowerCase())
+        : [...prev, clean];
+      setInviteEmail(next.join(", "));
+      return next;
+    });
+  };
+
+  const handleSelectAllFriendsForInvite = () => {
+    const allEmails = overview.friends
+      .map((f) => f.user.email?.trim())
+      .filter((e): e is string => Boolean(e));
+    setSelectedInviteEmails(allEmails);
+    setInviteEmail(allEmails.join(", "));
+  };
+
   const handleStartCallWith = async (relation: ApiFriendRelation) => {
+    if (isBlockedFromAction()) {
+      notifyBlocked(isVietnamese);
+      return;
+    }
     const peer = relation.user;
     setBusyId(peer.id);
     try {
@@ -248,12 +285,39 @@ export default function ContactsPage() {
 
   const handleSendInvite = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inviteEmail.trim() || sendingInvite) return;
+    if (sendingInvite) return;
+
+    const typedEmails = inviteEmail
+      .split(/[,;\s]+/)
+      .map((s) => s.trim())
+      .filter((s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s));
+
+    const uniqueEmails = Array.from(
+      new Map(
+        [...selectedInviteEmails, ...typedEmails]
+          .filter((s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s))
+          .map((s) => [s.toLowerCase(), s])
+      ).values()
+    );
+
+    if (uniqueEmails.length === 0) {
+      toast.error(
+        isVietnamese
+          ? "Vui lòng chọn ít nhất một người bạn hoặc nhập địa chỉ email hợp lệ."
+          : "Please pick at least one friend or enter a valid email address."
+      );
+      return;
+    }
 
     setSendingInvite(true);
     try {
       let targetMeeting = meetings.find((m) => m.id === selectedMeetingId);
       if (!targetMeeting) {
+        if (isBlockedFromAction()) {
+          notifyBlocked(isVietnamese);
+          setSendingInvite(false);
+          return;
+        }
         targetMeeting = await meetingApi.createInstantMeeting({
           title: isVietnamese ? "Cuộc họp mời qua Gmail" : "Gmail invited meeting",
           allowGuest: true,
@@ -263,18 +327,33 @@ export default function ContactsPage() {
       }
       const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
       const joinUrl = `${origin}/meeting/${targetMeeting.meetingCode}`;
-      await meetingApi.inviteByEmail(targetMeeting.id, inviteEmail.trim(), joinUrl);
+      const results = await Promise.allSettled(
+        uniqueEmails.map((addr) => meetingApi.inviteByEmail(targetMeeting.id, addr, joinUrl))
+      );
+      const sentCount = results.filter((r) => r.status === "fulfilled").length;
+      if (sentCount === 0) {
+        throw new Error(
+          isVietnamese ? "Không thể gửi lời mời qua Gmail lúc này." : "Failed to send Gmail invitations."
+        );
+      }
+
       setInvitedSuccess(true);
       toast.success(
-        isVietnamese
-          ? `Đã gửi thư mời qua Gmail tới ${inviteEmail.trim()}`
-          : `Gmail invitation sent to ${inviteEmail.trim()}`
+        sentCount === 1
+          ? isVietnamese
+            ? `Đã gửi thư mời qua Gmail tới ${uniqueEmails[0]}`
+            : `Gmail invitation sent to ${uniqueEmails[0]}`
+          : isVietnamese
+          ? `Đã gửi thư mời qua Gmail tới ${sentCount} người thành công!`
+          : `Sent Gmail invitations to ${sentCount} recipients!`
       );
       window.setTimeout(() => {
         setInvitedSuccess(false);
         setInviteModalOpen(false);
         setInviteEmail("");
-      }, 1400);
+        setSelectedInviteEmails([]);
+        setFriendDropdownOpen(false);
+      }, 1300);
     } catch (err) {
       toast.error(
         err instanceof Error
@@ -808,27 +887,157 @@ export default function ContactsPage() {
 
       {/* Modal: Invite to Meeting via Gmail */}
       <Dialog open={inviteModalOpen} onOpenChange={setInviteModalOpen}>
-        <DialogContent className="sm:max-w-[420px] p-6">
+        <DialogContent className="sm:max-w-[460px] p-6">
           <form onSubmit={handleSendInvite}>
             <DialogHeader>
               <DialogTitle className="text-lg font-semibold">
                 {isVietnamese ? "Mời tham gia họp qua Gmail" : t.inviteModalTitle}
               </DialogTitle>
-              <DialogDescription>{t.inviteModalDesc}</DialogDescription>
+              <DialogDescription>
+                {isVietnamese
+                  ? "Chọn nhanh bạn bè từ danh bạ để tự điền email, hoặc nhập thêm email người nhận."
+                  : "Quickly pick friends from your contacts to auto-fill emails, or type addresses manually."}
+              </DialogDescription>
             </DialogHeader>
 
-            <div className="py-4 space-y-3">
+            <div className="py-4 space-y-3.5">
+              {/* Quick Friends Dropdown Picker */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-ink block">
+                    {isVietnamese ? "Chọn nhanh từ Bạn bè" : "Pick from Friends"}
+                  </label>
+                  {overview.friends.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleSelectAllFriendsForInvite}
+                      className="text-[11px] font-semibold text-accent hover:underline cursor-pointer"
+                    >
+                      {isVietnamese ? "Chọn tất cả" : "Select all"}
+                    </button>
+                  )}
+                </div>
+
+                {overview.friends.length === 0 ? (
+                  <p className="text-xs text-ink-soft px-3 py-2 rounded-lg bg-paper-deep/50 border border-line">
+                    {isVietnamese
+                      ? "Chưa có bạn bè nào. Kết bạn trước để chọn nhanh email ở đây."
+                      : "No friends yet. Add friends to pick their emails in one click."}
+                  </p>
+                ) : (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setFriendDropdownOpen((v) => !v)}
+                      className="w-full h-10 px-3 rounded-lg border border-line bg-paper hover:bg-paper-deep/50 flex items-center justify-between text-xs text-ink transition-colors cursor-pointer"
+                    >
+                      <span className="truncate">
+                        {selectedInviteEmails.length > 0
+                          ? isVietnamese
+                            ? `Đã chọn ${selectedInviteEmails.length} bạn bè — bấm để thêm/bớt`
+                            : `${selectedInviteEmails.length} friend(s) selected — click to edit`
+                          : isVietnamese
+                          ? `Mở danh sách bạn bè (${overview.friends.length})`
+                          : `Choose from friends (${overview.friends.length})`}
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-ink-soft transition-transform ${
+                          friendDropdownOpen ? "rotate-180" : ""
+                        }`}
+                      />
+                    </button>
+
+                    {friendDropdownOpen && (
+                      <div className="mt-1.5 max-h-44 overflow-y-auto rounded-xl border border-line bg-paper shadow-lg p-1.5 space-y-1">
+                        {overview.friends.map((rel) => {
+                          const f = rel.user;
+                          const isSelected = selectedInviteEmails.some(
+                            (e) => e.toLowerCase() === (f.email || "").toLowerCase()
+                          );
+                          return (
+                            <button
+                              key={rel.friendshipId || f.id}
+                              type="button"
+                              onClick={() => toggleFriendForInvite(f.email || "")}
+                              className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer ${
+                                isSelected
+                                  ? "bg-accent-soft text-accent"
+                                  : "hover:bg-paper-deep text-ink"
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <Avatar className="w-7 h-7 border border-line shrink-0">
+                                  {f.avatarUrl ? (
+                                    <AvatarImage src={f.avatarUrl} alt={f.fullName} />
+                                  ) : null}
+                                  <AvatarFallback className="text-[10px] font-semibold bg-paper-deep text-ink">
+                                    {getInitials(f.fullName)}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <div className="min-w-0">
+                                  <p className="text-xs font-semibold truncate">{f.fullName}</p>
+                                  <p className="text-[11px] text-ink-soft font-mono truncate">
+                                    {f.email}
+                                  </p>
+                                </div>
+                              </div>
+                              <span
+                                className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 ${
+                                  isSelected
+                                    ? "bg-accent border-accent text-accent-ink"
+                                    : "border-line bg-paper"
+                                }`}
+                              >
+                                {isSelected && <Check className="w-3 h-3" />}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {selectedInviteEmails.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {selectedInviteEmails.map((em) => {
+                      const matched = overview.friends.find(
+                        (rel) => rel.user.email?.toLowerCase() === em.toLowerCase()
+                      );
+                      return (
+                        <span
+                          key={em}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-accent-soft border border-accent/25 text-[11px] font-medium text-accent"
+                        >
+                          <span className="truncate max-w-[180px]">
+                            {matched ? `${matched.user.fullName} (${em})` : em}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => toggleFriendForInvite(em)}
+                            aria-label="Xóa người nhận"
+                            className="hover:text-coral cursor-pointer"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Manual Email Input (synced automatically with picked friends, supports comma-separated) */}
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-ink block">
-                  {t.workEmailLabel}
+                  {isVietnamese ? "Email nhận thư mời (có thể nhập nhiều, cách nhau dấu phẩy)" : t.workEmailLabel}
                 </label>
                 <Input
-                  type="email"
+                  type="text"
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="dongdoi@gmail.com"
-                  required
-                  className="h-10"
+                  placeholder="dongdoi@gmail.com, banbe@gmail.com"
+                  className="h-10 text-xs"
                 />
               </div>
 

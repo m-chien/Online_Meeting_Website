@@ -21,6 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import { MeetSpaceLogo } from "@/components/ui/brand-icons";
 import { VoiceSpectrum } from "@/components/studio/voice-spectrum";
 import { useLanguage } from "@/lib/i18n";
+import { useActiveMeeting } from "@/lib/active-meeting";
 import { cn, normalizeRoomCode } from "@/lib/utils";
 
 function JoinPageInner() {
@@ -28,6 +29,7 @@ function JoinPageInner() {
   const searchParams = useSearchParams();
   const initialRoom = searchParams.get("room") || "";
   const { isVietnamese } = useLanguage();
+  const { activeMeeting, isBlockedFromAction, notifyBlocked } = useActiveMeeting();
   const [meetingId, setMeetingId] = React.useState(initialRoom);
   const [displayName, setDisplayName] = React.useState("");
   const [micOn, setMicOn] = React.useState(true);
@@ -44,6 +46,16 @@ function JoinPageInner() {
         isVietnamese
           ? "Vui lòng nhập mã phòng hoặc dán liên kết cuộc họp."
           : "Please enter a valid meeting code or link."
+      );
+      return;
+    }
+
+    if (isBlockedFromAction(code)) {
+      notifyBlocked(isVietnamese);
+      setError(
+        isVietnamese
+          ? `Bạn đang ở trong phòng "${activeMeeting?.title}" (${activeMeeting?.roomId}). Hãy quay lại hoặc kết thúc phòng hiện tại trước khi vào phòng khác.`
+          : `You are currently in "${activeMeeting?.title}" (${activeMeeting?.roomId}). Return to or end it before joining another room.`
       );
       return;
     }
@@ -87,19 +99,19 @@ function JoinPageInner() {
             className="lg:col-span-7 space-y-4"
             aria-label={isVietnamese ? "Kiểm tra camera và micro" : "Camera and microphone preview"}
           >
-            <div className="relative w-full aspect-video rounded-2xl bg-room text-white border border-line overflow-hidden flex items-center justify-center">
-              <div className="studio-grid-overlay absolute inset-0 pointer-events-none" />
+            <div className="relative w-full aspect-video rounded-2xl bg-paper-deep text-ink border border-line overflow-hidden flex items-center justify-center shadow-xs">
+              <div className="studio-blueprint-grid absolute inset-0 opacity-75 pointer-events-none" />
 
               {cameraOn ? (
                 <div className="relative z-10 flex flex-col items-center justify-center text-center px-6 space-y-3">
-                  <div className="w-22 h-22 rounded-full bg-[#2E6254] border-2 border-white/25 flex items-center justify-center text-2xl font-bold text-white">
+                  <div className="w-22 h-22 rounded-full bg-accent text-accent-ink border-2 border-paper shadow-sm flex items-center justify-center text-2xl font-bold">
                     {(displayName.trim() || "B").slice(0, 2).toUpperCase()}
                   </div>
                   <div className="space-y-1">
-                    <p className="text-base font-bold text-white">
+                    <p className="text-base font-bold text-ink">
                       {displayName.trim() || (isVietnamese ? "Bạn" : "You")}
                     </p>
-                    <p className="text-xs text-slate-300">
+                    <p className="text-xs text-ink-soft">
                       {isVietnamese
                         ? "Camera sẽ tự động bật khi bạn bước vào phòng"
                         : "Camera will start when you enter the room"}
@@ -108,13 +120,13 @@ function JoinPageInner() {
                 </div>
               ) : (
                 <div className="relative z-10 flex flex-col items-center justify-center text-center px-6 max-w-sm space-y-2.5">
-                  <div className="w-12 h-12 rounded-full bg-[#C76D63]/22 border border-[#C76D63]/40 flex items-center justify-center text-[#F2CFCB]">
+                  <div className="w-12 h-12 rounded-full bg-coral-soft border border-coral/35 flex items-center justify-center text-coral">
                     <VideoOff className="w-5 h-5" />
                   </div>
-                  <p className="text-base font-bold text-white">
+                  <p className="text-base font-bold text-ink">
                     {isVietnamese ? "Camera đang tắt" : "Camera is off"}
                   </p>
-                  <p className="text-xs text-slate-300 leading-relaxed">
+                  <p className="text-xs text-ink-soft leading-relaxed">
                     {isVietnamese
                       ? "Bạn có thể bật lại camera bất cứ lúc nào trước hoặc trong cuộc họp."
                       : "You can turn your camera back on anytime before or during the call."}
@@ -124,27 +136,27 @@ function JoinPageInner() {
 
               {/* Top-left Tally Status Pills */}
               <div className="absolute top-4 left-4 z-10 flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/10 text-[11px] font-semibold text-white">
-                  <span className={cn("w-2 h-2 rounded-full", micOn ? "bg-[#73B39F] tally-ready" : "bg-[#D9867C]")} />
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-paper/90 backdrop-blur-md border border-line text-[11px] font-semibold text-ink shadow-xs">
+                  <span className={cn("w-2 h-2 rounded-full", micOn ? "bg-moss tally-ready" : "bg-coral")} />
                   {micOn ? (isVietnamese ? "Mic bật" : "Mic on") : (isVietnamese ? "Mic tắt" : "Mic off")}
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/10 text-[11px] font-semibold text-white">
-                  <span className={cn("w-2 h-2 rounded-full", cameraOn ? "bg-[#73B39F] tally-ready" : "bg-[#D9867C]")} />
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-paper/90 backdrop-blur-md border border-line text-[11px] font-semibold text-ink shadow-xs">
+                  <span className={cn("w-2 h-2 rounded-full", cameraOn ? "bg-moss tally-ready" : "bg-coral")} />
                   {cameraOn ? (isVietnamese ? "Cam bật" : "Cam on") : (isVietnamese ? "Cam tắt" : "Cam off")}
                 </span>
               </div>
 
               {/* Bottom-center Circular Studio Controls */}
-              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 flex items-center gap-3 px-3 py-2 rounded-full bg-black/55 backdrop-blur-md border border-white/15">
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 flex items-center gap-3 px-3 py-2 rounded-full bg-paper/95 backdrop-blur-md border border-line shadow-md">
                 <button
                   type="button"
                   onClick={() => setMicOn(!micOn)}
                   aria-label={micOn ? (isVietnamese ? "Tắt tiếng" : "Mute") : (isVietnamese ? "Bật tiếng" : "Unmute")}
                   className={cn(
-                    "w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer",
+                    "w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer border",
                     micOn
-                      ? "bg-white/15 hover:bg-white/25 text-white"
-                      : "studio-btn-live text-white"
+                      ? "bg-paper-deep hover:bg-accent-soft text-ink border-line"
+                      : "studio-btn-live border-transparent text-coral-ink"
                   )}
                 >
                   {micOn ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5" />}
@@ -155,10 +167,10 @@ function JoinPageInner() {
                   onClick={() => setCameraOn(!cameraOn)}
                   aria-label={cameraOn ? (isVietnamese ? "Tắt camera" : "Turn off camera") : (isVietnamese ? "Bật camera" : "Turn on camera")}
                   className={cn(
-                    "w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer",
+                    "w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer border",
                     cameraOn
-                      ? "bg-white/15 hover:bg-white/25 text-white"
-                      : "studio-btn-live text-white"
+                      ? "bg-paper-deep hover:bg-accent-soft text-ink border-line"
+                      : "studio-btn-live border-transparent text-coral-ink"
                   )}
                 >
                   {cameraOn ? <Video className="w-5 h-5" /> : <VideoOff className="w-5 h-5" />}
@@ -233,6 +245,31 @@ function JoinPageInner() {
                     : "Enter the meeting code and your display name before entering."}
                 </p>
               </div>
+
+              {activeMeeting && isBlockedFromAction(meetingId || undefined) && (
+                <div className="p-3.5 rounded-xl bg-coral-soft border border-coral/35 space-y-2">
+                  <p className="text-xs font-semibold text-ink">
+                    {isVietnamese
+                      ? `Bạn đang trong phòng họp "${activeMeeting.title}" (${activeMeeting.roomId})`
+                      : `You are currently in "${activeMeeting.title}" (${activeMeeting.roomId})`}
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="accent"
+                    onClick={() =>
+                      router.push(
+                        `/meeting/${encodeURIComponent(activeMeeting.roomId)}?title=${encodeURIComponent(
+                          activeMeeting.title
+                        )}`
+                      )
+                    }
+                    className="h-8 text-xs"
+                  >
+                    {isVietnamese ? "Quay lại phòng đang họp" : "Return to active room"}
+                  </Button>
+                </div>
+              )}
 
               <form onSubmit={handleJoin} className="space-y-4">
                 <div className="space-y-1.5">

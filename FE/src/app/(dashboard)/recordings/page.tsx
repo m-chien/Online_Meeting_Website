@@ -16,6 +16,7 @@ export default function RecordingsPage() {
   const [recordings, setRecordings] = React.useState<Recording[]>([]);
   const [search, setSearch] = React.useState("");
   const [selectedRecording, setSelectedRecording] = React.useState<Recording | null>(null);
+  const [videoError, setVideoError] = React.useState(false);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -49,6 +50,7 @@ export default function RecordingsPage() {
   }, [isVietnamese]);
 
   const handleOpenPlayer = (rec: Recording) => {
+    setVideoError(false);
     setSelectedRecording(rec);
     recordingsApi
       .getRecording(rec.id)
@@ -251,44 +253,71 @@ export default function RecordingsPage() {
 
       <Dialog
         open={!!selectedRecording}
-        onOpenChange={(open) => !open && setSelectedRecording(null)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelectedRecording(null);
+            setVideoError(false);
+          }
+        }}
       >
-        <DialogContent className="sm:max-w-3xl p-0 overflow-hidden bg-room border-white/10 text-white rounded-2xl">
-          <div className="relative aspect-video bg-black flex items-center justify-center overflow-hidden">
-            {selectedRecording?.downloadUrl ? (
+        <DialogContent className="sm:max-w-3xl p-0 overflow-hidden bg-paper border-line text-ink rounded-2xl">
+          <div className="relative aspect-video bg-[#1B1715] flex items-center justify-center overflow-hidden">
+            {selectedRecording?.downloadUrl && !videoError ? (
               <video
+                key={selectedRecording.id}
                 src={selectedRecording.downloadUrl}
                 controls
+                playsInline
+                preload="metadata"
                 autoPlay
+                onError={() => setVideoError(true)}
                 className="w-full h-full object-contain"
               />
             ) : (
-              <div className="flex flex-col items-center justify-center p-6 text-center space-y-2">
-                <Film className="w-10 h-10 text-accent" />
+              <div className="flex flex-col items-center justify-center p-6 text-center space-y-2.5 text-white">
+                <Film className="w-10 h-10 text-coral" />
                 <p className="text-base font-semibold">{selectedRecording?.title}</p>
-                <p className="text-xs text-white/65 font-mono">
-                  {isVietnamese ? "Thời lượng:" : "Duration:"} {selectedRecording?.duration}
+                <p className="text-xs text-white/70 max-w-sm">
+                  {videoError
+                    ? isVietnamese
+                      ? "Trình duyệt không phát được định dạng video này. Bạn có thể tải tệp về máy để xem."
+                      : "Your browser could not play this recording directly. You can download the file instead."
+                    : `${isVietnamese ? "Thời lượng:" : "Duration:"} ${selectedRecording?.duration}`}
                 </p>
               </div>
             )}
           </div>
 
-          <div className="p-4 bg-room-soft flex items-center justify-between border-t border-white/10">
-            <div>
-              <h4 className="text-sm font-semibold text-white">{selectedRecording?.title}</h4>
-              <p className="text-xs text-white/60">
-                {t.recordedBy} {selectedRecording?.hostName} · {selectedRecording?.date}
+          <div className="p-4 bg-paper flex flex-wrap items-center justify-between gap-3 border-t border-line">
+            <div className="min-w-0">
+              <h4 className="text-sm font-semibold text-ink truncate">{selectedRecording?.title}</h4>
+              <p className="text-xs text-ink-soft">
+                {t.recordedBy} {selectedRecording?.hostName} · {selectedRecording?.date} ·{" "}
+                <span className="font-mono">{selectedRecording?.duration}</span>
               </p>
             </div>
 
-            <Button
-              size="sm"
-              variant="accent"
-              onClick={() => setSelectedRecording(null)}
-              className="text-xs"
-            >
-              {t.closeReplay}
-            </Button>
+            <div className="flex items-center gap-2">
+              {selectedRecording && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleDownloadFile(selectedRecording)}
+                  className="text-xs gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{t.exportRecording}</span>
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="accent"
+                onClick={() => setSelectedRecording(null)}
+                className="text-xs"
+              >
+                {t.closeReplay}
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

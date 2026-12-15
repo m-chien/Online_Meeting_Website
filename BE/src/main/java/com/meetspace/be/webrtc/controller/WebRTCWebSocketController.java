@@ -82,6 +82,17 @@ public class WebRTCWebSocketController {
         return ResponseEntity.ok(ApiResponse.ok(result));
     }
 
+    /**
+     * Broadcast a server-initiated lifecycle signal (e.g. "room-ended") to both STOMP subscribers and HTTP polling clients.
+     */
+    public void broadcastSystemSignal(final String meetingKey, final WebRTCSignalMessage message) {
+        if (meetingKey == null || meetingKey.isBlank() || message == null) {
+            return;
+        }
+        appendSignal(meetingKey, message);
+        messagingTemplate.convertAndSend("/topic/meetings/" + meetingKey + "/webrtc", message);
+    }
+
     private long appendSignal(final String meetingId, final WebRTCSignalMessage signal) {
         final long seq = seqGenerator.incrementAndGet();
         final Deque<SignalEnvelope> deque = roomSignals.computeIfAbsent(meetingId, k -> new ArrayDeque<>());

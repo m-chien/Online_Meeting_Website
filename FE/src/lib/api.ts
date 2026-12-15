@@ -361,8 +361,15 @@ export const authApi = {
 
 // 2. Meeting API
 export const meetingApi = {
-  getMeetings: async (params?: { status?: string; search?: string; page?: number; size?: number }): Promise<PageResponse<ApiMeeting>> => {
+  getMeetings: async (params?: {
+    scope?: "mine24h" | "mine" | "all";
+    status?: string;
+    search?: string;
+    page?: number;
+    size?: number;
+  }): Promise<PageResponse<ApiMeeting>> => {
     const searchParams = new URLSearchParams();
+    if (params?.scope) searchParams.append("scope", params.scope);
     if (params?.status) searchParams.append("status", params.status);
     if (params?.search) searchParams.append("search", params.search);
     if (params?.page !== undefined) searchParams.append("page", params.page.toString());
@@ -370,6 +377,14 @@ export const meetingApi = {
 
     const qs = searchParams.toString() ? `?${searchParams.toString()}` : "";
     return request<PageResponse<ApiMeeting>>(`/meetings${qs}`);
+  },
+
+  getHistory: async (params?: { page?: number; size?: number }): Promise<PageResponse<ApiMeeting>> => {
+    const searchParams = new URLSearchParams();
+    if (params?.page !== undefined) searchParams.append("page", params.page.toString());
+    if (params?.size !== undefined) searchParams.append("size", params.size.toString());
+    const qs = searchParams.toString() ? `?${searchParams.toString()}` : "";
+    return request<PageResponse<ApiMeeting>>(`/meetings/history${qs}`);
   },
 
   getMeetingById: async (meetingId: string): Promise<ApiMeeting> => {

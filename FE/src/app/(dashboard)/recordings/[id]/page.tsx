@@ -113,8 +113,15 @@ export default function RecordingDetailPage() {
       </div>
 
       <div className="studio-card rounded-2xl overflow-hidden">
-        <div className="aspect-video w-full bg-black border-b border-line">
-          <video src={streamUrl} controls playsInline autoPlay className="w-full h-full object-contain" />
+        <div className="aspect-video w-full bg-[#1B1715] border-b border-line">
+          <video
+            key={recording.id}
+            src={streamUrl}
+            controls
+            playsInline
+            preload="metadata"
+            className="w-full h-full object-contain"
+          />
         </div>
         <div className="p-6 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">

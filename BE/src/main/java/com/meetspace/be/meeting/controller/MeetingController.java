@@ -66,13 +66,17 @@ public class MeetingController {
     }
 
     @GetMapping
-    @Operation(summary = "List meetings with optional status filter and search")
+    @Operation(summary = "List meetings with optional scope (mine24h, mine), status filter, and search")
     public ResponseEntity<ApiResponse<PageResponse<MeetingResponse>>> listMeetings(
+            @RequestParam(required = false) final String scope,
             @RequestParam(required = false) final MeetingStatus status,
             @RequestParam(required = false) final String search,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) final Pageable pageable
     ) {
-        final PageResponse<MeetingResponse> response = PageResponse.of(meetingService.listMeetings(status, search, pageable));
+        final String optionalUserId = SecurityUtils.getOptionalCurrentUserId().orElse(null);
+        final PageResponse<MeetingResponse> response = PageResponse.of(
+                meetingService.listMeetings(scope, optionalUserId, status, search, pageable)
+        );
         return ResponseEntity.ok(ApiResponse.ok(response));
     }
 

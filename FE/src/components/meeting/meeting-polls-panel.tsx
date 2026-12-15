@@ -120,16 +120,16 @@ export function MeetingPollsPanel({
   const activeCount = polls.filter((p) => !p.closed).length;
 
   return (
-    <aside className="w-80 sm:w-96 bg-room-soft border-l border-white/10 flex flex-col h-full text-white shrink-0 z-20">
+    <aside className="w-80 sm:w-96 bg-paper border-l border-line flex flex-col h-full text-ink shrink-0 z-20">
       {/* Header */}
-      <div className="p-4 border-b border-white/10 flex items-center justify-between gap-2">
+      <div className="p-4 border-b border-line flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <BarChart3 className="w-4 h-4 text-[#73B39F]" />
-          <h3 className="text-sm font-semibold">
+          <BarChart3 className="w-4 h-4 text-accent" />
+          <h3 className="text-sm font-bold text-ink">
             {isVietnamese ? "Bình chọn nhanh" : "Live Polls"}
           </h3>
           {activeCount > 0 && (
-            <span className="px-2 py-0.5 rounded-full bg-[#73B39F]/20 text-[#98D1BE] text-[11px] font-mono font-semibold">
+            <span className="px-2 py-0.5 rounded-full bg-accent-soft text-accent text-[11px] font-mono font-semibold">
               {activeCount}
             </span>
           )}
@@ -138,14 +138,14 @@ export function MeetingPollsPanel({
           type="button"
           onClick={onClose}
           aria-label="Đóng bình chọn"
-          className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+          className="p-1.5 rounded-lg text-ink-soft hover:text-ink hover:bg-paper-deep transition-colors cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
       {/* Create Poll Action Bar / Form */}
-      <div className="p-3.5 border-b border-white/10 bg-room/65">
+      <div className="p-3.5 border-b border-line bg-paper-deep/45">
         {!showCreateForm ? (
           <Button
             type="button"
@@ -160,7 +160,7 @@ export function MeetingPollsPanel({
         ) : (
           <form onSubmit={handleSubmit} className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-white">
+              <span className="text-xs font-bold text-ink">
                 {isVietnamese ? "Bình chọn mới" : "New poll"}
               </span>
               <button
@@ -169,7 +169,7 @@ export function MeetingPollsPanel({
                   setShowCreateForm(false);
                   setFormError(null);
                 }}
-                className="text-[11px] text-white/60 hover:text-white cursor-pointer"
+                className="text-[11px] text-ink-soft hover:text-ink cursor-pointer"
               >
                 {isVietnamese ? "Đóng" : "Cancel"}
               </button>
@@ -186,7 +186,7 @@ export function MeetingPollsPanel({
                   ? "Ví dụ: Chọn phương án giao diện trang chủ?"
                   : "e.g. Which design option should we ship?"
               }
-              className="h-9 text-xs bg-room-soft border-white/15 text-white placeholder:text-white/40"
+              className="h-9 text-xs"
               required
             />
 
@@ -197,14 +197,14 @@ export function MeetingPollsPanel({
                     value={opt}
                     onChange={(e) => handleOptionChange(idx, e.target.value)}
                     placeholder={`${isVietnamese ? "Lựa chọn" : "Option"} ${idx + 1}`}
-                    className="h-8 text-xs bg-room-soft border-white/15 text-white placeholder:text-white/40"
+                    className="h-8 text-xs"
                     required
                   />
                   {options.length > 2 && (
                     <button
                       type="button"
                       onClick={() => handleRemoveOption(idx)}
-                      className="p-1.5 rounded-lg text-white/50 hover:text-[#D9867C] hover:bg-white/10 cursor-pointer"
+                      className="p-1.5 rounded-lg text-ink-soft hover:text-coral hover:bg-paper-deep cursor-pointer"
                       aria-label="Xóa lựa chọn"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -216,7 +216,7 @@ export function MeetingPollsPanel({
                 <button
                   type="button"
                   onClick={handleAddOption}
-                  className="text-[11px] font-medium text-[#73B39F] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-[11px] font-semibold text-accent hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-3 h-3" />
                   <span>{isVietnamese ? "Thêm lựa chọn" : "Add option"}</span>
@@ -225,14 +225,14 @@ export function MeetingPollsPanel({
             </div>
 
             <div className="flex items-center justify-between pt-1">
-              <span className="text-[11px] text-white/75">
+              <span className="text-[11px] text-ink-soft font-medium">
                 {isVietnamese ? "Cho phép chọn nhiều đáp án" : "Allow multiple choices"}
               </span>
               <Switch checked={allowMultiple} onCheckedChange={setAllowMultiple} />
             </div>
 
             {formError && (
-              <p className="text-[11px] text-[#F2CFCB] bg-[#C76D63]/20 border border-[#C76D63]/40 px-2.5 py-1.5 rounded-lg">
+              <p className="text-[11px] text-danger bg-coral-soft border border-coral/30 px-2.5 py-1.5 rounded-lg">
                 {formError}
               </p>
             )}
@@ -263,13 +263,13 @@ export function MeetingPollsPanel({
       <div ref={listRef} className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
         {polls.length === 0 ? (
           <div className="py-14 px-4 text-center space-y-2.5">
-            <div className="w-11 h-11 rounded-2xl bg-white/8 border border-white/10 text-[#73B39F] mx-auto flex items-center justify-center">
+            <div className="w-11 h-11 rounded-2xl bg-accent-soft border border-accent/20 text-accent mx-auto flex items-center justify-center">
               <BarChart3 className="w-5 h-5" />
             </div>
-            <p className="text-xs font-semibold text-white">
+            <p className="text-xs font-bold text-ink">
               {isVietnamese ? "Chưa có cuộc bình chọn nào" : "No polls yet"}
             </p>
-            <p className="text-[11px] text-white/55 leading-relaxed">
+            <p className="text-[11px] text-ink-soft leading-relaxed">
               {isVietnamese
                 ? "Tạo một câu hỏi để lấy ý kiến cả phòng theo thời gian thực."
                 : "Create a quick poll to gather live responses from everyone in the room."}
@@ -281,7 +281,7 @@ export function MeetingPollsPanel({
             return (
               <div
                 key={poll.id}
-                className="rounded-2xl bg-room border border-white/12 p-4 space-y-3"
+                className="rounded-2xl bg-canvas/80 border border-line p-4 space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="space-y-1 min-w-0">
@@ -290,12 +290,12 @@ export function MeetingPollsPanel({
                         className={cn(
                           "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold",
                           poll.closed
-                            ? "bg-white/10 text-white/60"
-                            : "bg-[#73B39F]/20 text-[#98D1BE]"
+                            ? "bg-paper-deep text-ink-soft"
+                            : "bg-accent-soft text-accent"
                         )}
                       >
                         {!poll.closed && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#73B39F] animate-pulse" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-moss animate-pulse" />
                         )}
                         {poll.closed
                           ? isVietnamese
@@ -306,15 +306,15 @@ export function MeetingPollsPanel({
                           : "Live"}
                       </span>
                       {poll.allowMultiple && (
-                        <span className="text-[10px] text-white/45">
+                        <span className="text-[10px] text-ink-soft">
                           {isVietnamese ? "Chọn nhiều" : "Multi-choice"}
                         </span>
                       )}
                     </div>
-                    <h4 className="text-xs sm:text-[13px] font-bold text-white leading-snug">
+                    <h4 className="text-xs sm:text-[13px] font-bold text-ink leading-snug">
                       {poll.question}
                     </h4>
-                    <p className="text-[10px] text-white/50">
+                    <p className="text-[10px] text-ink-soft">
                       {isVietnamese ? "Tạo bởi" : "By"} {poll.createdByName}
                     </p>
                   </div>
@@ -337,8 +337,8 @@ export function MeetingPollsPanel({
                           "relative w-full text-left rounded-xl border overflow-hidden px-3 py-2.5 transition-all",
                           poll.closed ? "cursor-default" : "cursor-pointer",
                           votedByMe
-                            ? "border-[#73B39F] bg-[#73B39F]/12"
-                            : "border-white/12 bg-white/5 hover:border-white/25"
+                            ? "border-accent bg-accent-soft/45"
+                            : "border-line bg-paper hover:border-accent/40"
                         )}
                       >
                         {/* Animated Live Result Fill Bar */}
@@ -349,7 +349,7 @@ export function MeetingPollsPanel({
                           aria-hidden="true"
                           className={cn(
                             "absolute inset-y-0 left-0 pointer-events-none",
-                            votedByMe ? "bg-[#73B39F]/28" : "bg-white/10"
+                            votedByMe ? "bg-accent/20" : "bg-paper-deep/85"
                           )}
                         />
 
@@ -359,16 +359,16 @@ export function MeetingPollsPanel({
                               className={cn(
                                 "w-4 h-4 rounded-full border flex items-center justify-center shrink-0",
                                 votedByMe
-                                  ? "bg-[#73B39F] border-[#73B39F] text-[#131C19]"
-                                  : "border-white/30"
+                                  ? "bg-accent border-accent text-accent-ink"
+                                  : "border-line bg-paper"
                               )}
                             >
                               {votedByMe && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                             </span>
-                            <span className="font-medium text-white truncate">{opt.text}</span>
+                            <span className="font-semibold text-ink truncate">{opt.text}</span>
                           </span>
 
-                          <span className="font-mono text-[11px] font-semibold text-white/85 shrink-0 tabular-nums">
+                          <span className="font-mono text-[11px] font-bold text-ink shrink-0 tabular-nums">
                             {pct}%
                           </span>
                         </div>
@@ -378,7 +378,7 @@ export function MeetingPollsPanel({
                 </div>
 
                 {/* Poll Footer */}
-                <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] text-white/55">
+                <div className="pt-2 border-t border-line flex items-center justify-between text-[11px] text-ink-soft">
                   <span className="font-mono tabular-nums">
                     <NumberFlow value={poll.totalVoters} />{" "}
                     {isVietnamese ? "người đã bình chọn" : "voters"}
@@ -388,7 +388,7 @@ export function MeetingPollsPanel({
                     <button
                       type="button"
                       onClick={() => onClosePoll(poll.id)}
-                      className="inline-flex items-center gap-1 text-[#D9867C] hover:underline font-medium cursor-pointer"
+                      className="inline-flex items-center gap-1 text-coral hover:underline font-semibold cursor-pointer"
                     >
                       <Lock className="w-3 h-3" />
                       <span>{isVietnamese ? "Đóng bình chọn" : "Close poll"}</span>

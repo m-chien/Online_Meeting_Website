@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import NumberFlow from "@number-flow/react";
 import {
@@ -13,12 +13,15 @@ import {
   Mic,
   Crown,
   ArrowUpRight,
+  Clock,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { VoiceWaveBars } from "@/components/ui/brand-icons";
 import { VoiceSpectrum } from "@/components/studio/voice-spectrum";
 import { StationMeeting } from "@/lib/station-data";
-import { cn, getInitials } from "@/lib/utils";
+import { useActiveMeeting } from "@/lib/active-meeting";
+import { cn, getInitials, normalizeRoomCode } from "@/lib/utils";
 
 interface ConferenceRoomStageProps {
   spotlight: StationMeeting | null;
@@ -57,8 +60,40 @@ export function ConferenceRoomStage({
   onRefresh,
   onCreateNew,
 }: ConferenceRoomStageProps) {
+  const router = useRouter();
+  const { activeMeeting, isBlockedFromAction, notifyBlocked } = useActiveMeeting();
   const [hoveredSeat, setHoveredSeat] = React.useState<string | null>(null);
   const [clockLabel, setClockLabel] = React.useState<string>("--:--");
+
+  const handleEnterSpotlight = () => {
+    if (!spotlight) {
+      onCreateNew();
+      return;
+    }
+    if (spotlight.status === "upcoming") {
+      toast.info(
+        isVietnamese
+          ? `Phòng "${spotlight.title}" sẽ tự động mở lúc ${spotlight.departureHHMM}`
+          : `"${spotlight.title}" will open automatically at ${spotlight.departureHHMM}`
+      );
+      return;
+    }
+    const isSameActive =
+      activeMeeting &&
+      normalizeRoomCode(activeMeeting.roomId).toLowerCase() ===
+        normalizeRoomCode(spotlight.roomId).toLowerCase();
+    if (isSameActive) {
+      router.push(
+        `/meeting/${encodeURIComponent(spotlight.roomId)}?title=${encodeURIComponent(spotlight.title)}`
+      );
+      return;
+    }
+    if (isBlockedFromAction(spotlight.roomId)) {
+      notifyBlocked(isVietnamese);
+      return;
+    }
+    router.push(`/join?room=${encodeURIComponent(spotlight.roomId)}`);
+  };
 
   React.useEffect(() => {
     const updateClock = () => {
@@ -124,13 +159,14 @@ export function ConferenceRoomStage({
 
       if (spotlight) {
         return (
-          <Link
+          <button
             key={seat.id}
-            href={`/join?room=${encodeURIComponent(spotlight.roomId)}`}
+            type="button"
+            onClick={handleEnterSpotlight}
             aria-label={isVietnamese ? "Tham gia ghế trống" : "Join open seat"}
           >
             {openButton}
-          </Link>
+          </button>
         );
       }
 
@@ -252,27 +288,24 @@ export function ConferenceRoomStage({
                 </p>
               </div>
 
-              <Link
-                href={`/join?room=${encodeURIComponent(spotlight.roomId)}`}
-                className="shrink-0"
+              <Button
+                type="button"
+                onClick={handleEnterSpotlight}
+                variant={isSpotlightLive ? "live" : "outline"}
+                size="default"
+                className="w-full sm:w-auto px-5 gap-2 shrink-0"
               >
-                <Button
-                  variant={isSpotlightLive ? "live" : "accent"}
-                  size="default"
-                  className="w-full sm:w-auto px-5 gap-2"
-                >
-                  <DoorOpen className="w-4 h-4" />
-                  <span>
-                    {isSpotlightLive
-                      ? isVietnamese
-                        ? "Vào phòng ngay"
-                        : "Enter live room"
-                      : isVietnamese
-                      ? "Mở cửa phòng"
-                      : "Open room"}
-                  </span>
-                </Button>
-              </Link>
+                {isSpotlightLive ? <DoorOpen className="w-4 h-4" /> : <Clock className="w-4 h-4 text-accent" />}
+                <span>
+                  {isSpotlightLive
+                    ? isVietnamese
+                      ? "Vào phòng ngay"
+                      : "Enter live room"
+                    : isVietnamese
+                    ? `Tự mở lúc ${spotlight.departureHHMM}`
+                    : `Opens at ${spotlight.departureHHMM}`}
+                </span>
+              </Button>
             </div>
           )}
 
@@ -418,13 +451,22 @@ export function ConferenceRoomStage({
               </div>
 
               {spotlight ? (
-                <Link
-                  href={`/join?room=${encodeURIComponent(spotlight.roomId)}`}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-paper hover:bg-accent-soft border border-line text-[11px] font-semibold text-accent transition-colors shrink-0"
+                <button
+                  type="button"
+                  onClick={handleEnterSpotlight}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-paper hover:bg-accent-soft border border-line text-[11px] font-semibold text-accent transition-colors shrink-0 cursor-pointer"
                 >
-                  <span>{isVietnamese ? "Vào bàn" : "Take seat"}</span>
+                  <span>
+                    {isSpotlightLive
+                      ? isVietnamese
+                        ? "Vào bàn"
+                        : "Take seat"
+                      : isVietnamese
+                      ? `Mở ${spotlight.departureHHMM}`
+                      : `Opens ${spotlight.departureHHMM}`}
+                  </span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
-                </Link>
+                </button>
               ) : (
                 <button
                   type="button"
