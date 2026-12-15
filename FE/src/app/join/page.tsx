@@ -8,26 +8,25 @@ import {
   MicOff,
   Video,
   VideoOff,
-  ArrowRight,
   ArrowLeft,
-  Ticket,
   Camera,
   SlidersHorizontal,
+  Hash,
+  User,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { MeetSpaceLogo } from "@/components/ui/brand-icons";
+import { VoiceSpectrum } from "@/components/studio/voice-spectrum";
 import { useLanguage } from "@/lib/i18n";
 import { cn, normalizeRoomCode } from "@/lib/utils";
-
-const MIC_BAR_HEIGHTS = [
-  25, 45, 70, 50, 85, 60, 40, 90, 75, 55, 95, 65, 45, 80,
-  70, 50, 85, 60, 40, 75, 55, 45, 65, 35, 50, 30, 40, 22,
-];
 
 function JoinPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialRoom = searchParams.get("room") || "msp-sprint-sync";
+  const initialRoom = searchParams.get("room") || "";
   const { isVietnamese } = useLanguage();
   const [meetingId, setMeetingId] = React.useState(initialRoom);
   const [displayName, setDisplayName] = React.useState("");
@@ -43,8 +42,8 @@ function JoinPageInner() {
     if (!code) {
       setError(
         isVietnamese
-          ? "Chưa có mã phòng. Bạn nhập mã hoặc dán đường dẫn giúp mình nhé."
-          : "Please provide a valid Meeting ID or link."
+          ? "Vui lòng nhập mã phòng hoặc dán liên kết cuộc họp."
+          : "Please enter a valid meeting code or link."
       );
       return;
     }
@@ -59,314 +58,130 @@ function JoinPageInner() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-paper bg-paper-grain text-ink flex flex-col justify-between">
-      {/* Editorial Top Masthead */}
-      <header className="border-b border-line px-5 sm:px-10 py-4">
+    <div className="min-h-screen w-full studio-canvas text-ink flex flex-col justify-between">
+      {/* Top Bar */}
+      <header className="bg-paper/80 backdrop-blur-md border-b border-line px-5 sm:px-8 h-16 flex items-center">
         <div className="max-w-6xl mx-auto w-full flex items-center justify-between gap-4">
           <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-2 text-xs font-medium text-ink-soft hover:text-ink transition-colors editorial-focus rounded-sm py-1"
+            href="/meetings"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-ink-soft hover:text-accent transition-colors rounded-lg py-1"
           >
-            <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
-            <span>{isVietnamese ? "Về trang chính" : "Back to home"}</span>
+            <ArrowLeft className="w-4 h-4" />
+            <span>{isVietnamese ? "Quay lại danh sách" : "Back to meetings"}</span>
           </Link>
 
-          <div className="flex items-center gap-3">
-            <span className="font-editorial text-lg font-medium tracking-tight text-ink">
+          <div className="flex items-center gap-2.5">
+            <MeetSpaceLogo className="w-7 h-7" />
+            <span className="text-sm font-bold tracking-tight text-ink">
               MeetSpace
-            </span>
-            <span className="h-3.5 w-px bg-line hidden sm:block" aria-hidden="true" />
-            <span className="font-mono text-[11px] uppercase tracking-wider text-ink-soft hidden sm:block">
-              {isVietnamese ? "Sảnh chờ thiết bị" : "Pre-join Check"}
             </span>
           </div>
         </div>
       </header>
 
-      {/* Main Asymmetric 7 / 5 Grid */}
-      <main className="max-w-6xl mx-auto w-full px-5 sm:px-10 py-8 lg:py-12 my-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          {/* LEFT (7 cols): Camera Frame + Mic Ruler Bar */}
-          <section className="lg:col-span-7 space-y-0" aria-label={isVietnamese ? "Kiểm tra camera và micro" : "Camera and microphone preview"}>
-            {/* Framed Camera Preview */}
-            <div className="relative w-full aspect-video rounded-sm border border-ink bg-room shadow-hard overflow-hidden flex items-center justify-center">
+      {/* Main Pre-join Broadcast Green Room */}
+      <main className="max-w-6xl mx-auto w-full px-5 sm:px-8 py-8 lg:py-12 my-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          {/* Left: Broadcast Stage 16:9 Preview */}
+          <section
+            className="lg:col-span-7 space-y-4"
+            aria-label={isVietnamese ? "Kiểm tra camera và micro" : "Camera and microphone preview"}
+          >
+            <div className="relative w-full aspect-video rounded-2xl bg-room text-white border border-line overflow-hidden flex items-center justify-center">
+              <div className="studio-grid-overlay absolute inset-0 pointer-events-none" />
+
               {cameraOn ? (
-                <div className="flex flex-col items-center justify-center text-center px-6 space-y-3">
-                  <div className="w-20 h-20 rounded-full border border-room-soft bg-room-soft flex items-center justify-center font-editorial text-2xl text-paper">
+                <div className="relative z-10 flex flex-col items-center justify-center text-center px-6 space-y-3">
+                  <div className="w-22 h-22 rounded-full bg-[#2E6254] border-2 border-white/25 flex items-center justify-center text-2xl font-bold text-white">
                     {(displayName.trim() || "B").slice(0, 2).toUpperCase()}
                   </div>
                   <div className="space-y-1">
-                    <p className="font-editorial text-lg text-paper">
+                    <p className="text-base font-bold text-white">
                       {displayName.trim() || (isVietnamese ? "Bạn" : "You")}
                     </p>
-                    <p className="font-mono text-[11px] uppercase tracking-wider text-paper/60">
+                    <p className="text-xs text-slate-300">
                       {isVietnamese
-                        ? "Camera sẽ bật ngay khi bạn vào phòng"
-                        : "Camera will start when you join"}
+                        ? "Camera sẽ tự động bật khi bạn bước vào phòng"
+                        : "Camera will start when you enter the room"}
                     </p>
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col items-center justify-center text-center px-6 max-w-sm space-y-2.5">
-                  <div className="w-11 h-11 rounded-sm border border-room-soft bg-room-soft/60 flex items-center justify-center text-paper/70">
-                    <VideoOff className="w-5 h-5" strokeWidth={1.5} />
+                <div className="relative z-10 flex flex-col items-center justify-center text-center px-6 max-w-sm space-y-2.5">
+                  <div className="w-12 h-12 rounded-full bg-[#C76D63]/22 border border-[#C76D63]/40 flex items-center justify-center text-[#F2CFCB]">
+                    <VideoOff className="w-5 h-5" />
                   </div>
-                  <p className="font-editorial text-lg text-paper">
-                    {isVietnamese ? "Camera đang tạm tắt" : "Camera is off"}
+                  <p className="text-base font-bold text-white">
+                    {isVietnamese ? "Camera đang tắt" : "Camera is off"}
                   </p>
-                  <p className="text-xs text-paper/65 leading-relaxed">
+                  <p className="text-xs text-slate-300 leading-relaxed">
                     {isVietnamese
-                      ? "Chưa thấy camera. Bạn kiểm tra quyền truy cập trong trình duyệt hoặc bật lại ở bên dưới giúp mình nhé."
-                      : "No camera feed shown. Check browser permissions or turn it back on below."}
+                      ? "Bạn có thể bật lại camera bất cứ lúc nào trước hoặc trong cuộc họp."
+                      : "You can turn your camera back on anytime before or during the call."}
                   </p>
                 </div>
               )}
 
-              {/* Top-left LED Status Strip */}
-              <div className="absolute top-3 left-3 flex items-center gap-3.5 bg-room/85 border border-room-soft px-3 py-1.5 rounded-sm">
-                <div className="flex items-center gap-2">
-                  <span
-                    className={cn(
-                      "w-2 h-2 rounded-full shrink-0",
-                      micOn ? "bg-moss" : "bg-danger"
-                    )}
-                    aria-hidden="true"
-                  />
-                  <span className="font-mono text-[11px] uppercase tracking-wider text-paper/90">
-                    {micOn ? (isVietnamese ? "Mic bật" : "Mic on") : (isVietnamese ? "Mic tắt" : "Mic off")}
-                  </span>
-                </div>
-
-                <span className="w-px h-3 bg-room-soft" aria-hidden="true" />
-
-                <div className="flex items-center gap-2">
-                  <span
-                    className={cn(
-                      "w-2 h-2 rounded-full shrink-0",
-                      cameraOn ? "bg-moss" : "bg-danger"
-                    )}
-                    aria-hidden="true"
-                  />
-                  <span className="font-mono text-[11px] uppercase tracking-wider text-paper/90">
-                    {cameraOn ? (isVietnamese ? "Cam bật" : "Cam on") : (isVietnamese ? "Cam tắt" : "Cam off")}
-                  </span>
-                </div>
-              </div>
-
-              {/* Bottom-left Name Tag inside Camera */}
-              <div className="absolute bottom-3 left-3 bg-room/85 border border-room-soft px-2.5 py-1 rounded-sm">
-                <span className="font-mono text-[11px] uppercase tracking-wider text-paper">
-                  {displayName.trim() || (isVietnamese ? "Khách" : "Guest")}
+              {/* Top-left Tally Status Pills */}
+              <div className="absolute top-4 left-4 z-10 flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/10 text-[11px] font-semibold text-white">
+                  <span className={cn("w-2 h-2 rounded-full", micOn ? "bg-[#73B39F] tally-ready" : "bg-[#D9867C]")} />
+                  {micOn ? (isVietnamese ? "Mic bật" : "Mic on") : (isVietnamese ? "Mic tắt" : "Mic off")}
                 </span>
-              </div>
-            </div>
-
-            {/* Attached Hardware Control & Hairline Mic Check Bar */}
-            <div className="border-x border-b border-line bg-paper-deep/65 rounded-b-sm p-4 sm:p-5 space-y-4 mt-1">
-              {/* Toggle Controls Row */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setMicOn(!micOn)}
-                    aria-label={micOn ? (isVietnamese ? "Tắt tiếng" : "Mute") : (isVietnamese ? "Bật tiếng" : "Unmute")}
-                    className={cn(
-                      "inline-flex items-center gap-2.5 px-3.5 py-2 rounded-sm border border-ink text-xs font-medium shadow-hard-sm hard-press-sm cursor-pointer editorial-focus",
-                      micOn ? "bg-paper text-ink" : "bg-danger text-accent-ink"
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "w-2 h-2 rounded-full shrink-0",
-                        micOn ? "bg-moss" : "bg-accent-ink"
-                      )}
-                      aria-hidden="true"
-                    />
-                    {micOn ? (
-                      <Mic className="w-4 h-4" strokeWidth={1.5} />
-                    ) : (
-                      <MicOff className="w-4 h-4" strokeWidth={1.5} />
-                    )}
-                    <span>
-                      {micOn
-                        ? isVietnamese ? "Tắt tiếng" : "Mute"
-                        : isVietnamese ? "Bật tiếng" : "Unmute"}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setCameraOn(!cameraOn)}
-                    aria-label={cameraOn ? (isVietnamese ? "Tắt hình" : "Stop video") : (isVietnamese ? "Bật hình" : "Start video")}
-                    className={cn(
-                      "inline-flex items-center gap-2.5 px-3.5 py-2 rounded-sm border border-ink text-xs font-medium shadow-hard-sm hard-press-sm cursor-pointer editorial-focus",
-                      cameraOn ? "bg-paper text-ink" : "bg-danger text-accent-ink"
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "w-2 h-2 rounded-full shrink-0",
-                        cameraOn ? "bg-moss" : "bg-accent-ink"
-                      )}
-                      aria-hidden="true"
-                    />
-                    {cameraOn ? (
-                      <Video className="w-4 h-4" strokeWidth={1.5} />
-                    ) : (
-                      <VideoOff className="w-4 h-4" strokeWidth={1.5} />
-                    )}
-                    <span>
-                      {cameraOn
-                        ? isVietnamese ? "Tắt camera" : "Camera off"
-                        : isVietnamese ? "Bật camera" : "Camera on"}
-                    </span>
-                  </button>
-                </div>
-
-                <span className="font-mono text-[11px] uppercase tracking-wider text-ink-soft">
-                  {isVietnamese ? "Độ phân giải 720p" : "720p Preview"}
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/10 text-[11px] font-semibold text-white">
+                  <span className={cn("w-2 h-2 rounded-full", cameraOn ? "bg-[#73B39F] tally-ready" : "bg-[#D9867C]")} />
+                  {cameraOn ? (isVietnamese ? "Cam bật" : "Cam on") : (isVietnamese ? "Cam tắt" : "Cam off")}
                 </span>
               </div>
 
-              {/* Hairline Ruled Mic Check Meter */}
-              <div className="pt-3 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <span
-                    className={cn(
-                      "w-2 h-2 rounded-full shrink-0",
-                      micOn ? "bg-moss" : "bg-danger"
-                    )}
-                    aria-hidden="true"
-                  />
-                  <span className="font-mono text-[11px] uppercase tracking-wider text-ink-soft">
-                    {isVietnamese ? "Kiểm tra micro" : "Mic check"} —{" "}
-                    <strong className="text-ink font-medium">
-                      {micOn
-                        ? isVietnamese ? "Đang thu" : "Listening"
-                        : isVietnamese ? "Đã tắt" : "Muted"}
-                    </strong>
-                  </span>
-                </div>
-
-                {/* Thin Hairline Vertical Bars (no rounded progress bar) */}
-                <div
-                  className="flex items-end gap-[5px] h-5 border-b border-line pb-0.5"
-                  aria-hidden="true"
+              {/* Bottom-center Circular Studio Controls */}
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 flex items-center gap-3 px-3 py-2 rounded-full bg-black/55 backdrop-blur-md border border-white/15">
+                <button
+                  type="button"
+                  onClick={() => setMicOn(!micOn)}
+                  aria-label={micOn ? (isVietnamese ? "Tắt tiếng" : "Mute") : (isVietnamese ? "Bật tiếng" : "Unmute")}
+                  className={cn(
+                    "w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer",
+                    micOn
+                      ? "bg-white/15 hover:bg-white/25 text-white"
+                      : "studio-btn-live text-white"
+                  )}
                 >
-                  {MIC_BAR_HEIGHTS.map((heightPct, idx) => (
-                    <span
-                      key={idx}
-                      className={cn(
-                        "w-[2px] transition-colors",
-                        micOn
-                          ? idx < 18
-                            ? "bg-moss animate-mic-tick"
-                            : "bg-accent animate-mic-tick"
-                          : "bg-line"
-                      )}
-                      style={{
-                        height: micOn ? `${Math.round((heightPct / 100) * 18)}px` : "3px",
-                        animationDelay: micOn ? `${(idx % 7) * 110}ms` : undefined,
-                      }}
-                    />
-                  ))}
-                </div>
+                  {micOn ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5" />}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCameraOn(!cameraOn)}
+                  aria-label={cameraOn ? (isVietnamese ? "Tắt camera" : "Turn off camera") : (isVietnamese ? "Bật camera" : "Turn on camera")}
+                  className={cn(
+                    "w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer",
+                    cameraOn
+                      ? "bg-white/15 hover:bg-white/25 text-white"
+                      : "studio-btn-live text-white"
+                  )}
+                >
+                  {cameraOn ? <Video className="w-5 h-5" /> : <VideoOff className="w-5 h-5" />}
+                </button>
               </div>
             </div>
-          </section>
 
-          {/* RIGHT (5 cols): Editorial Heading, Ticket Room Code & Paper Form */}
-          <section className="lg:col-span-5 space-y-6">
-            <div className="space-y-3">
-              <p className="font-mono text-xs uppercase tracking-wider text-ink-soft">
-                {isVietnamese ? "Bước chuẩn bị cuối" : "Ready to step in"}
-              </p>
-              <h1 className="font-editorial text-3xl sm:text-4xl lg:text-[42px] font-medium text-ink">
-                {isVietnamese ? (
-                  <>
-                    Sắp vào <em className="italic text-accent font-normal">phòng họp</em> rồi.
-                  </>
-                ) : (
-                  <>
-                    Almost inside the <em className="italic text-accent font-normal">room</em>.
-                  </>
-                )}
-              </h1>
-              <p className="text-sm text-ink-soft leading-relaxed">
-                {isVietnamese
-                  ? "Kiểm tra nhanh khung hình, âm lượng và ghi tên của bạn trước khi bước vào cùng mọi người."
-                  : "Check your frame, microphone, and enter your name before joining the conversation."}
-              </p>
-            </div>
-
-            <form onSubmit={handleJoin} className="space-y-6">
-              {/* Dashed Ticket-Style Room Code Box */}
-              <div className="border border-dashed border-ink/55 bg-paper-deep/55 rounded-sm p-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <label
-                    htmlFor="lobby-room-code"
-                    className="font-mono text-[11px] uppercase tracking-wider text-ink-soft"
-                  >
-                    {isVietnamese ? "Mã phòng • Vé vào cửa" : "Room Code • Entry Pass"}
-                  </label>
-                  <Ticket className="w-4 h-4 text-accent" strokeWidth={1.5} />
-                </div>
-                <input
-                  id="lobby-room-code"
-                  type="text"
-                  value={meetingId}
-                  onChange={(e) => {
-                    setMeetingId(e.target.value);
-                    setError("");
-                  }}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  placeholder={isVietnamese ? "msp-sprint-sync" : "msp-sprint-sync"}
-                  required
-                  className="w-full bg-transparent border-0 border-b border-line pb-1.5 font-mono text-sm uppercase tracking-wider text-ink placeholder:text-ink-soft/45 focus-visible:outline-none focus-visible:border-accent transition-colors"
-                />
-                {error && (
-                  <p className="text-xs text-danger pt-1" role="alert">
-                    {error}
-                  </p>
-                )}
-              </div>
-
-              {/* Paper-Form Underline Display Name */}
-              <div>
-                <label
-                  htmlFor="lobby-display-name"
-                  className="font-mono text-[11px] uppercase tracking-wider text-ink-soft block mb-1"
-                >
-                  {isVietnamese ? "Tên hiển thị của bạn" : "Your display name"}
-                </label>
-                <input
-                  id="lobby-display-name"
-                  type="text"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder={isVietnamese ? "Nhập tên của bạn..." : "Your name..."}
-                  required
-                  className="w-full bg-transparent border-0 border-b border-ink rounded-none px-0 py-2 text-base font-medium text-ink placeholder:text-ink-soft/45 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent focus-visible:border-accent transition-colors"
-                />
-              </div>
-
-              {/* Device Selectors (Clean 1px underline style) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                <div>
+            {/* Device & Animated Audio Level Bar */}
+            <div className="studio-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
+                <div className="space-y-1">
                   <label
                     htmlFor="lobby-camera-select"
-                    className="font-mono text-[11px] uppercase tracking-wider text-ink-soft flex items-center gap-1.5 mb-1"
+                    className="text-xs font-semibold text-ink-soft flex items-center gap-1.5"
                   >
-                    <Camera className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <Camera className="w-3.5 h-3.5 text-accent" />
                     <span>Camera</span>
                   </label>
                   <select
                     id="lobby-camera-select"
                     value={selectedCamera}
                     onChange={(e) => setSelectedCamera(e.target.value)}
-                    className="w-full bg-transparent border-0 border-b border-line py-1.5 text-xs text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent focus-visible:border-ink cursor-pointer"
+                    className="w-full h-9 rounded-xl border border-line bg-paper px-2.5 text-xs text-ink focus-visible:outline-none focus-visible:border-accent cursor-pointer"
                   >
                     <option value="Camera mặc định (HD 720p)">
                       {isVietnamese ? "Camera mặc định (720p)" : "Default Camera (720p)"}
@@ -377,19 +192,19 @@ function JoinPageInner() {
                   </select>
                 </div>
 
-                <div>
+                <div className="space-y-1">
                   <label
                     htmlFor="lobby-mic-select"
-                    className="font-mono text-[11px] uppercase tracking-wider text-ink-soft flex items-center gap-1.5 mb-1"
+                    className="text-xs font-semibold text-ink-soft flex items-center gap-1.5"
                   >
-                    <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-accent" />
                     <span>Micro</span>
                   </label>
                   <select
                     id="lobby-mic-select"
                     value={selectedMic}
                     onChange={(e) => setSelectedMic(e.target.value)}
-                    className="w-full bg-transparent border-0 border-b border-line py-1.5 text-xs text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent focus-visible:border-ink cursor-pointer"
+                    className="w-full h-9 rounded-xl border border-line bg-paper px-2.5 text-xs text-ink focus-visible:outline-none focus-visible:border-accent cursor-pointer"
                   >
                     <option value="Micro tích hợp hệ thống">
                       {isVietnamese ? "Micro tích hợp" : "Built-in Microphone"}
@@ -401,48 +216,117 @@ function JoinPageInner() {
                 </div>
               </div>
 
-              {/* Quiet Entry Preferences separated by 1px line */}
-              <div className="border-t border-b border-line py-3.5 space-y-3">
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-xs text-ink-soft">
-                    {isVietnamese ? "Vào phòng với micro đang tắt" : "Enter with microphone muted"}
-                  </span>
-                  <Switch
-                    checked={!micOn}
-                    onCheckedChange={(val) => setMicOn(!val)}
-                    aria-label={isVietnamese ? "Vào phòng với micro đang tắt" : "Join muted"}
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-xs text-ink-soft">
-                    {isVietnamese ? "Vào phòng với camera đang tắt" : "Enter with camera off"}
-                  </span>
-                  <Switch
-                    checked={!cameraOn}
-                    onCheckedChange={(val) => setCameraOn(!val)}
-                    aria-label={isVietnamese ? "Vào phòng với camera đang tắt" : "Join with camera off"}
-                  />
-                </div>
+              <VoiceSpectrum active={micOn} bands={12} heightClass="h-10" className="w-full sm:w-44 shrink-0" />
+            </div>
+          </section>
+
+          {/* Right: Join Form Card */}
+          <section className="lg:col-span-5">
+            <div className="studio-card rounded-2xl p-6 sm:p-8 space-y-6">
+              <div className="space-y-1.5">
+                <h1 className="text-2xl font-bold text-ink tracking-tight">
+                  {isVietnamese ? "Sẵn sàng tham gia?" : "Ready to join?"}
+                </h1>
+                <p className="text-sm text-ink-soft">
+                  {isVietnamese
+                    ? "Nhập mã phòng và tên hiển thị của bạn trước khi vào cuộc họp."
+                    : "Enter the meeting code and your display name before entering."}
+                </p>
               </div>
 
-              {/* Primary CTA Button (Accent + Hard Shadow) */}
-              <Button
-                type="submit"
-                className="w-full h-12 justify-between px-5 text-sm font-medium shadow-hard hard-press"
-              >
-                <span>{isVietnamese ? "Vào phòng" : "Join room"}</span>
-                <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
-              </Button>
-            </form>
+              <form onSubmit={handleJoin} className="space-y-4">
+                <div className="space-y-1.5">
+                  <label htmlFor="lobby-room-code" className="text-xs font-semibold text-ink block">
+                    {isVietnamese ? "Mã phòng hoặc liên kết" : "Meeting code or link"}
+                  </label>
+                  <div className="relative">
+                    <Hash className="w-4 h-4 text-accent absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Input
+                      id="lobby-room-code"
+                      type="text"
+                      value={meetingId}
+                      onChange={(e) => {
+                        setMeetingId(e.target.value);
+                        setError("");
+                      }}
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      placeholder="msp-xxx-xxx"
+                      required
+                      className="pl-9 h-10 font-mono text-sm"
+                    />
+                  </div>
+                  {error && (
+                    <p className="text-xs text-danger" role="alert">
+                      {error}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="lobby-display-name" className="text-xs font-semibold text-ink block">
+                    {isVietnamese ? "Tên hiển thị" : "Display name"}
+                  </label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Input
+                      id="lobby-display-name"
+                      type="text"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      placeholder={isVietnamese ? "Nhập tên của bạn" : "Enter your name"}
+                      required
+                      className="pl-9 h-10"
+                    />
+                  </div>
+                </div>
+
+                <div className="border-t border-b border-line py-3.5 space-y-3">
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-xs font-medium text-ink-soft">
+                      {isVietnamese ? "Tắt micro khi vào phòng" : "Join with microphone muted"}
+                    </span>
+                    <Switch
+                      checked={!micOn}
+                      onCheckedChange={(val) => setMicOn(!val)}
+                      aria-label={isVietnamese ? "Tắt micro khi vào phòng" : "Join muted"}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-xs font-medium text-ink-soft">
+                      {isVietnamese ? "Tắt camera khi vào phòng" : "Join with camera off"}
+                    </span>
+                    <Switch
+                      checked={!cameraOn}
+                      onCheckedChange={(val) => setCameraOn(!val)}
+                      aria-label={isVietnamese ? "Tắt camera khi vào phòng" : "Join with camera off"}
+                    />
+                  </div>
+                </div>
+
+                <Button
+                  type="submit"
+                  variant="accent"
+                  size="lg"
+                  className="w-full"
+                >
+                  {isVietnamese ? "Tham gia cuộc họp" : "Join meeting"}
+                </Button>
+              </form>
+            </div>
           </section>
         </div>
       </main>
 
-      {/* Editorial Hairline Footer */}
-      <footer className="border-t border-line px-5 sm:px-10 py-3.5">
-        <div className="max-w-6xl mx-auto w-full flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-wider text-ink-soft">
-          <span>MeetSpace — {isVietnamese ? "Không gian họp trực tuyến" : "Online Meeting Space"}</span>
-          <span>{isVietnamese ? "Kết nối WebRTC bảo mật" : "Encrypted WebRTC"}</span>
+      {/* Footer */}
+      <footer className="border-t border-line bg-paper/80 px-5 sm:px-8 py-3.5">
+        <div className="max-w-6xl mx-auto w-full flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-ink-soft">
+          <span className="font-medium">MeetSpace · Meeting Studio</span>
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-accent" />
+            {isVietnamese ? "Kết nối WebRTC được mã hóa" : "Encrypted WebRTC connection"}
+          </span>
         </div>
       </footer>
     </div>
@@ -453,7 +337,7 @@ export default function JoinPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="min-h-screen w-full bg-paper flex items-center justify-center font-mono text-xs text-ink-soft uppercase tracking-wider">
+        <div className="min-h-screen w-full studio-canvas flex items-center justify-center text-sm text-ink-soft">
           Đang chuẩn bị phòng chờ...
         </div>
       }

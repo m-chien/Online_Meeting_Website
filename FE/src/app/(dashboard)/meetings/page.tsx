@@ -2,101 +2,69 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import NumberFlow from "@number-flow/react";
-import { toast } from "sonner";
 import {
   Plus,
   Search,
   Copy,
   Check,
-  ArrowRight,
   LayoutGrid,
   List,
-  RefreshCw,
+  Video,
+  DoorOpen,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { MagneticButton } from "@/components/ui/magnetic-button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { CreateMeetingDialog } from "@/components/shared/create-meeting-dialog";
-import { MeetingTicket } from "@/components/meetings/meeting-ticket";
-import { SplitFlapBoard } from "@/components/meetings/split-flap-board";
-import { StationTimeline } from "@/components/meetings/station-timeline";
-import { TicketSkeleton } from "@/components/meetings/ticket-skeleton";
-import { StationEmptyState } from "@/components/meetings/station-empty-state";
-import {
-  StationMeeting,
-  getStationFallbackMeetings,
-  mapApiMeetingToStation,
-} from "@/lib/station-data";
-import {
-  EDITORIAL_SPRING,
-  TRANSITION_MICRO,
-  hasPlayedSessionIntro,
-  markSessionIntroPlayed,
-  useMotionBudget,
-} from "@/lib/motion";
-import { navigateWithStationWipe } from "@/lib/station-transition";
+import { ConferenceRoomStage } from "@/components/studio/conference-room-stage";
+import { DayTimelineRuler } from "@/components/studio/day-timeline-ruler";
+import { RoomDoorplateCard } from "@/components/studio/room-doorplate-card";
+import { StationMeeting, mapApiMeetingToStation } from "@/lib/station-data";
+import { EDITORIAL_SPRING, TRANSITION_MICRO, useMotionBudget } from "@/lib/motion";
 import { getInitials, cn } from "@/lib/utils";
 import { meetingApi, ApiMeeting } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 
-const IS_DEV = process.env.NODE_ENV === "development";
-const INTRO_SESSION_KEY = "meetspace:meetings-station-intro";
-
 export default function MeetingsPage() {
-  const router = useRouter();
-  const budget = useMotionBudget();
   const { t, isVietnamese } = useLanguage();
+  const budget = useMotionBudget();
 
-  const headingRef = React.useRef<HTMLHeadingElement | null>(null);
-  const boardWrapRef = React.useRef<HTMLDivElement | null>(null);
   const collectionRef = React.useRef<HTMLDivElement | null>(null);
   const flipStateRef = React.useRef<unknown>(null);
 
   const [search, setSearch] = React.useState("");
-  const [tab, setTab] = React.useState<"all" | "upcoming" | "in_progress" | "completed">("all");
+  const [tab, setTab] = React.useState<"all" | "in_progress" | "upcoming" | "completed">("all");
   const [viewMode, setViewMode] = React.useState<"cards" | "table">("cards");
-  const [hoveredRoomId, setHoveredRoomId] = React.useState<string | null>(null);
   const [createOpen, setCreateOpen] = React.useState(false);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
+  const [hoveredMeetingId, setHoveredMeetingId] = React.useState<string | null>(null);
 
-  const [meetings, setMeetings] = React.useState<StationMeeting[]>(() =>
-    getStationFallbackMeetings(true)
-  );
+  const [meetings, setMeetings] = React.useState<StationMeeting[]>([]);
   const [isDbConnected, setIsDbConnected] = React.useState(false);
-  const [isLoading, setIsLoading] = React.useState(false);
+  const [isLoading, setIsLoading] = React.useState(true);
 
-  const fetchAndSetMeetings = React.useCallback(async () => {
-    try {
-      const res = await meetingApi.getMeetings({ size: 50 });
-      if (res && res.content && res.content.length > 0) {
-        const mapped = res.content.map((m: ApiMeeting, index: number) =>
-          mapApiMeetingToStation(m, index, isVietnamese)
-        );
-        setMeetings(mapped);
-        setIsDbConnected(true);
-      } else {
-        setMeetings(getStationFallbackMeetings(isVietnamese, Date.now()));
-        setIsDbConnected(true);
-      }
-    } catch {
-      setMeetings(getStationFallbackMeetings(isVietnamese, Date.now()));
-      setIsDbConnected(false);
-    }
-  }, [isVietnamese]);
-
-  const loadMeetings = React.useCallback(async () => {
+  const fetchMeetings = React.useCallback(async () => {
     setIsLoading(true);
     try {
-      await fetchAndSetMeetings();
+      const res = await meetingApi.getMeetings({ size: 50 });
+      const list = res?.content || [];
+      setMeetings(
+        list.map((m: ApiMeeting, index: number) =>
+          mapApiMeetingToStation(m, index, isVietnamese)
+        )
+      );
+      setIsDbConnected(true);
+    } catch {
+      setMeetings([]);
+      setIsDbConnected(false);
     } finally {
       setIsLoading(false);
     }
-  }, [fetchAndSetMeetings]);
+  }, [isVietnamese]);
 
   React.useEffect(() => {
     let active = true;
@@ -104,117 +72,28 @@ export default function MeetingsPage() {
       .getMeetings({ size: 50 })
       .then((res) => {
         if (!active) return;
-        if (res && res.content && res.content.length > 0) {
-          setMeetings(
-            res.content.map((m: ApiMeeting, index: number) =>
-              mapApiMeetingToStation(m, index, isVietnamese)
-            )
-          );
-          setIsDbConnected(true);
-        } else {
-          setMeetings(getStationFallbackMeetings(isVietnamese, Date.now()));
-          setIsDbConnected(true);
-        }
+        const list = res?.content || [];
+        setMeetings(
+          list.map((m: ApiMeeting, index: number) =>
+            mapApiMeetingToStation(m, index, isVietnamese)
+          )
+        );
+        setIsDbConnected(true);
       })
       .catch(() => {
         if (!active) return;
-        setMeetings(getStationFallbackMeetings(isVietnamese, Date.now()));
+        setMeetings([]);
         setIsDbConnected(false);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
       });
     return () => {
       active = false;
     };
   }, [isVietnamese]);
 
-  // 5.1 Intro Timeline (GSAP + SplitText, ~1.4s on first session visit only)
-  React.useEffect(() => {
-    if (budget === "none") return;
-    const alreadyPlayed = hasPlayedSessionIntro(INTRO_SESSION_KEY);
-    let cancelled = false;
-    let ctxRevert: (() => void) | null = null;
-
-    if (alreadyPlayed || budget === "reduced") {
-      // Gentle return-visit fade without heavy SplitText
-      import("gsap")
-        .then(({ gsap }) => {
-          if (cancelled || !headingRef.current) return;
-          const ctx = gsap.context(() => {
-            gsap.fromTo(
-              [headingRef.current, boardWrapRef.current],
-              { opacity: 0, y: 10 },
-              { opacity: 1, y: 0, duration: 0.35, stagger: 0.06, ease: "power2.out", clearProps: "transform" }
-            );
-          });
-          ctxRevert = () => ctx.revert();
-        })
-        .catch(() => {});
-      return () => {
-        cancelled = true;
-        if (ctxRevert) ctxRevert();
-      };
-    }
-
-    Promise.all([import("gsap"), import("gsap/SplitText")])
-      .then(([{ gsap }, { SplitText }]) => {
-        if (cancelled || !headingRef.current) return;
-        gsap.registerPlugin(SplitText);
-        markSessionIntroPlayed(INTRO_SESSION_KEY);
-
-        const ctx = gsap.context(() => {
-          const split = SplitText.create(headingRef.current!, {
-            type: "words",
-            mask: "words",
-          });
-
-          const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
-          tl.from(split.words, {
-            yPercent: 110,
-            opacity: 0,
-            duration: 0.55,
-            stagger: 0.06,
-          });
-
-          if (boardWrapRef.current) {
-            tl.from(
-              boardWrapRef.current,
-              {
-                opacity: 0,
-                y: 18,
-                duration: 0.45,
-                clearProps: "transform",
-              },
-              "-=0.25"
-            );
-          }
-
-          const ticketEls = collectionRef.current?.querySelectorAll("[data-ticket-slot]");
-          if (ticketEls && ticketEls.length > 0) {
-            tl.from(
-              ticketEls,
-              {
-                opacity: 0,
-                y: 28,
-                rotate: -1.5,
-                duration: 0.55,
-                stagger: 0.08,
-                clearProps: "transform",
-              },
-              "-=0.2"
-            );
-          }
-        });
-
-        ctxRevert = () => ctx.revert();
-      })
-      .catch(() => {});
-
-    return () => {
-      cancelled = true;
-      if (ctxRevert) ctxRevert();
-    };
-  }, [budget]);
-
-  // 5.3b GSAP Flip on viewMode switch
+  // GSAP Flip morph between Room Doorplate Grid <-> Schedule Table
   const switchViewMode = React.useCallback(
     async (nextMode: "cards" | "table") => {
       if (nextMode === viewMode) return;
@@ -266,18 +145,28 @@ export default function MeetingsPage() {
     };
   }, [meetings]);
 
-  const filteredMeetings = meetings.filter((m) => {
-    const q = search.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      m.title.toLowerCase().includes(q) ||
-      m.roomId.toLowerCase().includes(q) ||
-      m.host.name.toLowerCase().includes(q);
+  const spotlightMeeting = React.useMemo(() => {
+    return (
+      meetings.find((m) => m.status === "in_progress") ||
+      meetings.find((m) => m.status === "upcoming") ||
+      meetings[0] ||
+      null
+    );
+  }, [meetings]);
 
-    if (!matchesSearch) return false;
-    if (tab === "all") return true;
-    return m.status === tab;
-  });
+  const filteredMeetings = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return meetings.filter((m) => {
+      const matchesSearch =
+        !q ||
+        m.title.toLowerCase().includes(q) ||
+        m.roomId.toLowerCase().includes(q) ||
+        m.host.name.toLowerCase().includes(q);
+      if (!matchesSearch) return false;
+      if (tab === "all") return true;
+      return m.status === tab;
+    });
+  }, [meetings, search, tab]);
 
   const handleCopy = (roomId: string) => {
     const link =
@@ -286,162 +175,83 @@ export default function MeetingsPage() {
         : `/meeting/${roomId}`;
     navigator.clipboard.writeText(link);
     setCopiedId(roomId);
-    toast(isVietnamese ? "Đã chép đường dẫn phòng." : "Room link copied.", {
-      description: `CHUYẾN ${roomId.toUpperCase()}`,
+    toast.success(isVietnamese ? "Đã sao chép liên kết phòng họp" : "Meeting link copied", {
+      description: roomId,
     });
     window.setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const handleBoardTrain = (roomId: string, cardEl: HTMLElement | null) => {
-    const targetUrl = `/join?room=${encodeURIComponent(roomId)}`;
-    navigateWithStationWipe(targetUrl, (url) => router.push(url), cardEl);
-  };
-
-  const handleTimelineSelect = (roomId: string) => {
-    setHoveredRoomId(roomId);
-    const el = document.querySelector(`[data-meeting-ticket="${roomId}"]`) as HTMLElement | null;
-    if (el) {
-      window.dispatchEvent(new CustomEvent("meetspace:scroll-to", { detail: { target: el } }));
+  // Click on DayTimelineRuler block -> ensure visible & smooth scroll to matching doorplate card
+  const handleJumpToMeeting = (meetingId: string) => {
+    const existsInFiltered = filteredMeetings.some((m) => m.id === meetingId);
+    if (!existsInFiltered) {
+      setSearch("");
+      setTab("all");
     }
+    setHoveredMeetingId(meetingId);
+
+    window.setTimeout(() => {
+      const el = document.getElementById(`room-card-${meetingId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, existsInFiltered ? 0 : 80);
+
+    window.setTimeout(() => {
+      setHoveredMeetingId((prev) => (prev === meetingId ? null : prev));
+    }, 1800);
   };
 
   return (
-    <div className="px-4 md:px-8 py-7 max-w-7xl mx-auto space-y-6">
-      {/* Page Header — Asymmetric Editorial Dispatch */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 pb-5 border-b border-line">
-        <div className="space-y-2.5 max-w-3xl">
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className="font-mono text-[11px] uppercase tracking-widest text-ink-soft">
-              {isVietnamese ? "NHÀ GA HỌP · SÂN GA 01" : "MEETING STATION · PLATFORM 01"}
-            </span>
-
-            {IS_DEV && isDbConnected ? (
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm font-mono text-[11px] uppercase tracking-wider bg-paper-deep text-ink border border-ink/30">
-                <span className="w-2 h-2 rounded-full bg-moss" />
-                <span>
-                  {t.dbConnectedBadge} ({meetings.length})
-                </span>
-              </span>
-            ) : (
-              <span
-                className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-ink-soft"
-                title={isVietnamese ? "Đã đồng bộ" : "Synced"}
-              >
-                <span className="w-2 h-2 rounded-full bg-moss" />
-                <span className="sr-only">
-                  {isVietnamese ? "Đã đồng bộ" : "Synced"}
-                </span>
-              </span>
-            )}
-          </div>
-
-          <h1
-            ref={headingRef}
-            className="font-editorial text-[clamp(2.5rem,5.2vw,4.5rem)] font-medium text-ink leading-[1.08] tracking-[-0.025em]"
-          >
-            {isVietnamese ? (
-              <>
-                Danh sách <em className="italic text-accent font-normal">cuộc họp</em>
-              </>
-            ) : (
-              <>
-                Station <em className="italic text-accent font-normal">dispatch</em>
-              </>
-            )}
-          </h1>
-
-          <p className="text-sm text-ink-soft max-w-xl leading-relaxed">
-            {isVietnamese
-              ? "Bảng giờ các chuyến họp đang chạy, sắp khởi hành và đã cập bến trong ngày."
-              : "Live timetable of active departures, boarding rooms, and completed sessions."}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5 self-start lg:self-end">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={loadMeetings}
-            disabled={isLoading}
-            className="flex items-center gap-1.5 text-xs h-9"
-            title={isVietnamese ? "Cập nhật bảng giờ" : "Refresh timetable"}
-          >
-            <RefreshCw
-              className={cn("w-3.5 h-3.5", isLoading && "animate-spin")}
-              strokeWidth={1.5}
-            />
-            <span className="hidden sm:inline">{t.refresh}</span>
-          </Button>
-
-          <MagneticButton>
-            <Button
-              variant="accent"
-              onClick={() => setCreateOpen(true)}
-              className="flex items-center gap-1.5 text-xs h-9 px-4"
-            >
-              <Plus className="w-4 h-4" strokeWidth={1.5} />
-              <span>{isVietnamese ? "Mở phòng mới" : t.newMeeting}</span>
-            </Button>
-          </MagneticButton>
-        </div>
-      </div>
-
-      {/* 5.2 Station Split-Flap Timetable (Top 3 Nearest Trips) */}
-      <div ref={boardWrapRef}>
-        <SplitFlapBoard meetings={meetings} isVietnamese={isVietnamese} />
-      </div>
-
-      {/* 5.5 Today's 24h Station Timeline Ruler */}
-      <StationTimeline
-        meetings={meetings}
+    <div className="px-4 md:px-8 py-6 max-w-7xl mx-auto space-y-6">
+      {/* 1. Architectural Conference Room Floorplan Hero */}
+      <ConferenceRoomStage
+        spotlight={spotlightMeeting}
+        counts={counts}
         isVietnamese={isVietnamese}
-        hoveredRoomId={hoveredRoomId}
-        onHoverRoom={setHoveredRoomId}
-        onSelectRoom={handleTimelineSelect}
+        isLoading={isLoading}
+        isDbConnected={isDbConnected}
+        dbBadgeLabel={t.dbConnectedBadge}
+        onRefresh={fetchMeetings}
+        onCreateNew={() => setCreateOpen(true)}
       />
 
-      {/* 5.4 Control Bar: Page Filter + Motion layoutId Tabs + GSAP Flip View Switcher */}
-      <div className="bg-paper border border-ink rounded-sm shadow-hard-sm p-3.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3.5">
+      {/* 2. Interactive 24-Hour Day Timeline Ruler (2-Way Sync with Cards Below) */}
+      <DayTimelineRuler
+        meetings={meetings}
+        hoveredMeetingId={hoveredMeetingId}
+        onHoverMeeting={setHoveredMeetingId}
+        onSelectMeeting={handleJumpToMeeting}
+        isVietnamese={isVietnamese}
+      />
+
+      {/* 3. Filter Bar with Motion Spring layoutId Pill + GSAP Flip View Switcher */}
+      <div className="studio-card rounded-2xl p-3.5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
-          <Search
-            className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2"
-            strokeWidth={1.5}
-          />
+          <Search className="w-4 h-4 text-accent absolute left-3 top-1/2 -translate-y-1/2" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={
               isVietnamese
-                ? "Lọc nhanh theo tên chuyến, mã phòng hoặc chủ trì..."
-                : "Filter by trip title, room code, or host..."
+                ? "Tìm theo tên cuộc họp, mã phòng hoặc chủ phòng..."
+                : "Search by meeting title, room code, or host..."
             }
-            className="pl-9 bg-paper-deep/45 border-line focus-visible:border-ink text-xs h-9"
+            className="pl-9 h-9"
           />
         </div>
 
-        <div className="flex items-center gap-2.5 overflow-x-auto pb-1 md:pb-0">
+        <div className="flex items-center gap-2.5 overflow-x-auto pb-0.5 lg:pb-0">
           <div
             role="tablist"
-            aria-label={isVietnamese ? "Lọc trạng thái chuyến họp" : "Filter meeting status"}
-            className="flex items-center gap-1 bg-paper-deep p-1 border border-line rounded-sm shrink-0"
+            aria-label={isVietnamese ? "Lọc trạng thái phòng họp" : "Filter meeting room status"}
+            className="flex items-center gap-1 bg-paper-deep p-1 rounded-xl border border-line shrink-0"
           >
             {[
-              { id: "all" as const, label: t.allFilter, count: counts.all },
-              {
-                id: "in_progress" as const,
-                label: isVietnamese ? "Đang đi" : "In Transit",
-                count: counts.in_progress,
-              },
-              {
-                id: "upcoming" as const,
-                label: isVietnamese ? "Sắp khởi hành" : "Boarding",
-                count: counts.upcoming,
-              },
-              {
-                id: "completed" as const,
-                label: isVietnamese ? "Đã đến" : "Arrived",
-                count: counts.completed,
-              },
+              { id: "all" as const, label: isVietnamese ? "Tất cả" : "All", count: counts.all, dot: "bg-ink" },
+              { id: "in_progress" as const, label: isVietnamese ? "Đang họp" : "In session", count: counts.in_progress, dot: "bg-coral" },
+              { id: "upcoming" as const, label: isVietnamese ? "Sắp tới" : "Scheduled", count: counts.upcoming, dot: "bg-accent" },
+              { id: "completed" as const, label: isVietnamese ? "Đã kết thúc" : "Ended", count: counts.completed, dot: "bg-brass" },
             ].map((item) => {
               const active = tab === item.id;
               return (
@@ -452,20 +262,31 @@ export default function MeetingsPage() {
                   type="button"
                   onClick={() => setTab(item.id)}
                   className={cn(
-                    "editorial-focus relative px-3 py-1.5 text-xs font-medium rounded-sm transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5",
+                    "relative px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5",
                     active ? "text-accent-ink" : "text-ink-soft hover:text-ink"
                   )}
                 >
                   {active && (
                     <motion.span
-                      layoutId="station-filter-pill"
+                      layoutId="studio-room-tab-pill"
                       transition={EDITORIAL_SPRING}
                       aria-hidden="true"
-                      className="absolute inset-0 rounded-sm bg-accent border border-ink shadow-[1px_1px_0_0_var(--shadow-ink)]"
+                      className="absolute inset-0 rounded-lg studio-btn-primary"
                     />
                   )}
+                  <span
+                    className={cn(
+                      "relative z-10 w-1.5 h-1.5 rounded-full",
+                      active ? "bg-current" : item.dot
+                    )}
+                  />
                   <span className="relative z-10">{item.label}</span>
-                  <span className="relative z-10 font-mono text-[10px] opacity-85 tabular-nums">
+                  <span
+                    className={cn(
+                      "relative z-10 font-mono text-[11px] tabular-nums",
+                      active ? "opacity-85" : "text-ink-soft"
+                    )}
+                  >
                     (<NumberFlow value={item.count} />)
                   </span>
                 </button>
@@ -473,174 +294,231 @@ export default function MeetingsPage() {
             })}
           </div>
 
-          <div className="hidden sm:flex items-center gap-1 bg-paper-deep p-1 border border-line rounded-sm shrink-0">
+          {/* GSAP Flip Grid <-> Table Switcher */}
+          <div className="hidden sm:flex items-center gap-1 bg-paper-deep p-1 rounded-xl border border-line shrink-0">
             <button
               type="button"
               onClick={() => switchViewMode("cards")}
               className={cn(
-                "editorial-focus p-1.5 rounded-sm transition-colors cursor-pointer",
+                "p-1.5 rounded-lg transition-colors cursor-pointer",
                 viewMode === "cards"
-                  ? "bg-paper text-ink border border-ink shadow-[1px_1px_0_0_var(--shadow-ink)]"
-                  : "text-ink-soft hover:text-ink border border-transparent"
+                  ? "bg-paper text-accent shadow-xs"
+                  : "text-ink-soft hover:text-ink"
               )}
-              aria-label={isVietnamese ? "Xem dạng vé" : "Ticket view"}
-              title={isVietnamese ? "Dạng vé" : "Tickets"}
+              aria-label={isVietnamese ? "Dạng biển phòng họp" : "Room doorplate grid"}
+              title={isVietnamese ? "Dạng biển phòng" : "Room Cards"}
             >
-              <LayoutGrid className="w-4 h-4" strokeWidth={1.5} />
+              <LayoutGrid className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={() => switchViewMode("table")}
               className={cn(
-                "editorial-focus p-1.5 rounded-sm transition-colors cursor-pointer",
+                "p-1.5 rounded-lg transition-colors cursor-pointer",
                 viewMode === "table"
-                  ? "bg-paper text-ink border border-ink shadow-[1px_1px_0_0_var(--shadow-ink)]"
-                  : "text-ink-soft hover:text-ink border border-transparent"
+                  ? "bg-paper text-accent shadow-xs"
+                  : "text-ink-soft hover:text-ink"
               )}
-              aria-label={isVietnamese ? "Xem dạng bảng giờ" : "List view"}
-              title={isVietnamese ? "Dạng bảng" : "Table"}
+              aria-label={isVietnamese ? "Dạng bảng danh sách" : "Table schedule view"}
+              title={isVietnamese ? "Dạng bảng" : "Table View"}
             >
-              <List className="w-4 h-4" strokeWidth={1.5} />
+              <List className="w-4 h-4" />
             </button>
           </div>
         </div>
       </div>
 
-      {/* Loading Skeleton or Empty State or Content */}
+      {/* 4. Meeting Room Doorplates Grid or Schedule Table */}
       <div ref={collectionRef}>
         {isLoading ? (
-          <TicketSkeleton count={6} />
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={i}
+                className="studio-card rounded-2xl overflow-hidden animate-pulse"
+              >
+                <div className="h-40 bg-paper-deep" />
+                <div className="p-5 space-y-3">
+                  <div className="h-4 w-2/3 bg-paper-deep rounded" />
+                  <div className="h-8 w-full bg-paper-deep rounded-xl" />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : filteredMeetings.length === 0 ? (
-          <StationEmptyState
-            isVietnamese={isVietnamese}
-            hasFilter={Boolean(search.trim()) || tab !== "all"}
-            onClearFilter={() => {
-              setSearch("");
-              setTab("all");
-            }}
-            onCreateClick={() => setCreateOpen(true)}
-          />
+          <div className="studio-card rounded-2xl py-16 px-6 text-center space-y-3.5">
+            <div className="w-16 h-16 rounded-2xl bg-accent-soft border border-accent/20 text-accent mx-auto flex items-center justify-center">
+              <DoorOpen className="w-7 h-7" />
+            </div>
+            <h3 className="text-base font-bold text-ink">
+              {search.trim() || tab !== "all"
+                ? isVietnamese
+                  ? "Không tìm thấy phòng họp phù hợp"
+                  : "No matching meeting rooms found"
+                : isVietnamese
+                ? "Hôm nay chưa có phòng họp nào"
+                : "No meetings scheduled today"}
+            </h3>
+            <p className="text-sm text-ink-soft max-w-sm mx-auto">
+              {search.trim() || tab !== "all"
+                ? isVietnamese
+                  ? "Thử xóa bộ lọc hoặc tìm kiếm với từ khóa khác."
+                  : "Try clearing filters or searching with different keywords."
+                : isVietnamese
+                ? "Mở một phòng họp mới để bắt đầu trao đổi cùng nhóm ngay nhé."
+                : "Open a new room to start collaborating with your team."}
+            </p>
+            <div className="pt-2 flex items-center justify-center gap-2.5">
+              {(search.trim() || tab !== "all") && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSearch("");
+                    setTab("all");
+                  }}
+                >
+                  {isVietnamese ? "Xóa bộ lọc" : "Clear filters"}
+                </Button>
+              )}
+              <Button variant="accent" size="sm" onClick={() => setCreateOpen(true)}>
+                <Plus className="w-4 h-4" />
+                <span>{isVietnamese ? "Mở phòng mới" : "New meeting"}</span>
+              </Button>
+            </div>
+          </div>
         ) : viewMode === "cards" ? (
           <motion.div
             layout={budget !== "none"}
             className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pb-4"
           >
             <AnimatePresence mode="popLayout">
-              {filteredMeetings.map((m) => (
+              {filteredMeetings.map((m, idx) => (
                 <motion.div
                   key={m.id}
-                  data-ticket-slot
-                  data-flip-id={`trip-${m.id}`}
                   layout={budget !== "none" ? "position" : false}
-                  initial={budget === "none" ? false : { opacity: 0, y: 12 }}
+                  initial={budget === "none" ? false : { opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={budget === "none" ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
                   transition={TRANSITION_MICRO}
                 >
-                  <MeetingTicket
+                  <RoomDoorplateCard
                     meeting={m}
+                    roomIndex={idx}
                     isVietnamese={isVietnamese}
-                    isHighlighted={hoveredRoomId === m.roomId}
-                    onCopyLink={handleCopy}
                     isCopied={copiedId === m.roomId}
-                    onBoardTrain={handleBoardTrain}
+                    isHighlighted={hoveredMeetingId === m.id}
+                    onHoverChange={(isHov) => setHoveredMeetingId(isHov ? m.id : null)}
+                    onCopyLink={handleCopy}
                   />
                 </motion.div>
               ))}
             </AnimatePresence>
           </motion.div>
         ) : (
-          <div className="bg-paper border border-ink rounded-sm shadow-hard overflow-hidden">
+          <div className="studio-card rounded-2xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-paper-deep text-ink-soft border-b border-line font-mono text-[11px] uppercase tracking-wider">
+                <thead className="bg-paper-deep/75 text-ink-soft border-b border-line font-semibold">
                   <tr>
-                    <th className="py-3.5 px-5">{isVietnamese ? "Khởi hành" : "Departure"}</th>
-                    <th className="py-3.5 px-5">{isVietnamese ? "Số hiệu" : "Train No."}</th>
-                    <th className="py-3.5 px-5">{isVietnamese ? "Tên chuyến" : "Session"}</th>
-                    <th className="py-3.5 px-5">{isVietnamese ? "Điều phối" : "Host"}</th>
-                    <th className="py-3.5 px-5">{isVietnamese ? "Trạng thái" : "Status"}</th>
-                    <th className="py-3.5 px-5 text-right">{isVietnamese ? "Thao tác" : "Actions"}</th>
+                    <th className="py-3.5 px-4">{isVietnamese ? "Phòng họp" : "Meeting room"}</th>
+                    <th className="py-3.5 px-4">{isVietnamese ? "Mã phòng" : "Room code"}</th>
+                    <th className="py-3.5 px-4">{isVietnamese ? "Khung giờ" : "Time"}</th>
+                    <th className="py-3.5 px-4">{isVietnamese ? "Chủ phòng" : "Host"}</th>
+                    <th className="py-3.5 px-4">{isVietnamese ? "Trạng thái" : "Status"}</th>
+                    <th className="py-3.5 px-4 text-right">{isVietnamese ? "Thao tác" : "Actions"}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line text-ink">
-                  {filteredMeetings.map((m) => (
-                    <tr
-                      key={m.id}
-                      data-flip-id={`trip-${m.id}`}
-                      data-meeting-ticket={m.roomId}
-                      onMouseEnter={() => setHoveredRoomId(m.roomId)}
-                      onMouseLeave={() => setHoveredRoomId(null)}
-                      className={cn(
-                        "hover:bg-paper-deep/55 transition-colors",
-                        hoveredRoomId === m.roomId && "bg-accent/5"
-                      )}
-                    >
-                      <td className="py-3.5 px-5 font-mono font-medium tabular-nums">
-                        {m.departureHHMM}
-                      </td>
-                      <td className="py-3.5 px-5 font-mono text-[11px] uppercase tracking-wider text-ink">
-                        CHUYẾN {m.roomId.toUpperCase()}
-                      </td>
-                      <td className="py-3.5 px-5 font-editorial text-sm font-medium max-w-xs truncate">
-                        {m.title}
-                      </td>
-                      <td className="py-3.5 px-5">
-                        <div className="flex items-center gap-2">
-                          <Avatar className="w-6 h-6 border border-ink/40">
-                            {m.host.avatar ? <AvatarImage src={m.host.avatar} alt={m.host.name} /> : null}
-                            <AvatarFallback className="text-[9px] font-mono bg-paper-deep text-ink">
-                              {getInitials(m.host.name)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span>{m.host.name}</span>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-5">
-                        {m.status === "in_progress" && (
-                          <Badge variant="live">{isVietnamese ? "Đang đi" : "In Transit"}</Badge>
+                  {filteredMeetings.map((m, idx) => {
+                    const isHighlighted = hoveredMeetingId === m.id;
+                    return (
+                      <tr
+                        key={m.id}
+                        id={`room-card-${m.id}`}
+                        data-flip-id={`room-${m.id}`}
+                        onMouseEnter={() => setHoveredMeetingId(m.id)}
+                        onMouseLeave={() => setHoveredMeetingId(null)}
+                        className={cn(
+                          "hover:bg-paper-deep/45 transition-colors scroll-mt-24",
+                          isHighlighted && "bg-accent-soft/45"
                         )}
-                        {m.status === "upcoming" && (
-                          <Badge variant="accent">{isVietnamese ? "Sắp khởi hành" : "Boarding"}</Badge>
-                        )}
-                        {m.status === "completed" && (
-                          <Badge variant="secondary">{isVietnamese ? "Đã đến" : "Arrived"}</Badge>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-5 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleCopy(m.roomId)}
-                            aria-label={isVietnamese ? "Sao chép link" : "Copy link"}
-                            className="editorial-focus p-1.5 rounded-sm border border-line hover:border-ink text-ink-soft hover:text-ink transition-colors cursor-pointer"
-                          >
-                            {copiedId === m.roomId ? (
-                              <Check className="w-3.5 h-3.5 text-moss" strokeWidth={1.5} />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
-                            )}
-                          </button>
-                          <Link
-                            href={`/join?room=${encodeURIComponent(m.roomId)}`}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              handleBoardTrain(m.roomId, null);
-                            }}
-                          >
-                            <Button
-                              size="sm"
-                              variant={m.status === "in_progress" ? "accent" : "outline"}
-                              className="h-7 text-xs gap-1"
+                      >
+                        <td className="py-3.5 px-4 max-w-xs">
+                          <div className="flex items-center gap-2.5">
+                            <span className="font-mono text-[11px] text-ink-soft w-5">
+                              {String(idx + 1).padStart(2, "0")}
+                            </span>
+                            <span
+                              className={cn(
+                                "w-2 h-2 rounded-full shrink-0",
+                                m.status === "in_progress"
+                                  ? "bg-coral animate-led-breathe"
+                                  : m.status === "upcoming"
+                                  ? "bg-accent"
+                                  : "bg-brass"
+                              )}
+                            />
+                            <span className="font-semibold text-sm truncate">{m.title}</span>
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 font-mono text-xs text-accent font-semibold">
+                          {m.roomId}
+                        </td>
+                        <td className="py-3.5 px-4 font-mono text-xs tabular-nums text-ink-soft">
+                          {m.departureHHMM}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="flex items-center gap-2">
+                            <Avatar className="w-6 h-6 border border-line">
+                              {m.host.avatar ? <AvatarImage src={m.host.avatar} alt={m.host.name} /> : null}
+                              <AvatarFallback className="text-[9px] font-bold bg-accent-soft text-accent">
+                                {getInitials(m.host.name)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <span className="text-xs text-ink-soft font-medium">{m.host.name}</span>
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          {m.status === "in_progress" && (
+                            <Badge variant="live">{isVietnamese ? "Đang họp" : "In session"}</Badge>
+                          )}
+                          {m.status === "upcoming" && (
+                            <Badge variant="accent">{isVietnamese ? "Sắp tới" : "Scheduled"}</Badge>
+                          )}
+                          {m.status === "completed" && (
+                            <Badge variant="warning">{isVietnamese ? "Đã kết thúc" : "Ended"}</Badge>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(m.roomId)}
+                              aria-label={isVietnamese ? "Sao chép liên kết" : "Copy link"}
+                              className="p-1.5 rounded-lg border border-line hover:bg-paper-deep text-ink-soft hover:text-accent transition-colors cursor-pointer"
                             >
-                              <span>{isVietnamese ? "Lên tàu" : "Board"}</span>
-                              <ArrowRight className="w-3 h-3" strokeWidth={1.5} />
-                            </Button>
-                          </Link>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                              {copiedId === m.roomId ? (
+                                <Check className="w-3.5 h-3.5 text-moss" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                            <Link href={`/join?room=${encodeURIComponent(m.roomId)}`}>
+                              <Button
+                                size="sm"
+                                variant={m.status === "in_progress" ? "live" : "accent"}
+                                className="h-7 px-3 text-xs gap-1"
+                              >
+                                <Video className="w-3 h-3" />
+                                <span>{isVietnamese ? "Vào" : "Join"}</span>
+                              </Button>
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -651,7 +529,7 @@ export default function MeetingsPage() {
       <CreateMeetingDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
-        onSuccess={loadMeetings}
+        onSuccess={fetchMeetings}
       />
     </div>
   );

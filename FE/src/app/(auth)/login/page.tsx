@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Lock, Mail, Eye, EyeOff, ArrowRight, ShieldCheck, Video } from "lucide-react";
+import { Lock, Mail, Eye, EyeOff, ShieldCheck, Video, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MeetSpaceLogo } from "@/components/ui/brand-icons";
@@ -57,117 +57,144 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen w-full flex bg-paper bg-paper-grain text-ink">
-      {/* Left Column: Warm Room Editorial Column */}
-      <div className="hidden lg:flex flex-col justify-between w-1/2 bg-room text-paper p-12 border-r border-ink select-none">
-        <div className="flex items-center gap-3">
-          <MeetSpaceLogo className="w-10 h-10" />
+    <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 studio-canvas text-ink">
+      {/* Left Pistachio Architectural Column */}
+      <div className="hidden lg:flex lg:col-span-5 flex-col justify-between bg-[#E3EDE8] dark:bg-[#222C28] text-ink p-10 xl:p-12 border-r border-line relative overflow-hidden">
+        <div className="studio-blueprint-grid absolute inset-0 pointer-events-none opacity-65" />
+
+        <Link href="/" className="relative z-10 flex items-center gap-2.5 w-fit">
+          <MeetSpaceLogo className="w-9 h-9" />
           <div>
-            <span className="font-editorial text-xl font-medium">MeetSpace</span>
-            <span className="text-[10px] text-paper/60 block font-mono uppercase tracking-widest">
-              PHÒNG HỌP TRỰC TUYẾN
+            <span className="text-base font-bold tracking-tight block leading-none text-ink">MeetSpace</span>
+            <span className="text-[10px] font-mono font-semibold text-accent uppercase tracking-wider block mt-0.5">
+              Meeting Studio
             </span>
           </div>
+        </Link>
+
+        {/* Subtle Architectural Room Plan Accent */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-14 top-1/2 -translate-y-1/2 w-52 h-64 rounded-3xl border-2 border-accent/20 bg-paper/30 flex items-center justify-center"
+        >
+          <div className="w-24 h-36 rounded-2xl border border-dashed border-accent/30 bg-paper/45" />
         </div>
 
-        <div className="max-w-md my-auto space-y-6">
-          <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-sm bg-room-soft border border-paper/15 font-mono text-[11px] uppercase tracking-wider text-paper/85">
-            <span className="w-2 h-2 rounded-full bg-moss" />
-            <span>KẾT NỐI TRỰC TIẾP</span>
-          </span>
+        <div className="relative z-10 space-y-6 max-w-sm">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-paper border border-line text-xs font-semibold text-accent">
+            <span className="w-2 h-2 rounded-full bg-moss tally-ready" />
+            <span>Sẵn sàng kết nối trực tuyến</span>
+          </div>
 
-          <h2 className="font-editorial text-4xl font-medium leading-[1.1] tracking-tight">
-            Mở phòng đủ <em className="italic text-accent font-normal">tĩnh lặng</em> để nghe nhau nói.
+          <h2 className="text-3xl font-extrabold tracking-tight leading-tight text-ink">
+            Mở phòng họp dịu mắt chỉ trong một chạm.
           </h2>
-
-          <p className="text-sm text-paper/75 leading-relaxed">
-            Không gian họp gọn gàng, truyền hình ảnh rõ nét và quản lý buổi họp theo bảng giờ trực quan.
+          <p className="text-sm text-ink-soft leading-relaxed">
+            Quản lý lịch họp, gọi video HD trực tiếp, kết nối bạn bè và lưu trữ bản ghi trong cùng một không gian.
           </p>
 
-          <div className="grid grid-cols-1 gap-3 pt-2">
-            <div className="p-4 rounded-sm bg-room-soft border border-paper/15 space-y-1.5">
-              <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-moss">
-                <ShieldCheck className="w-4 h-4" strokeWidth={1.5} />
-                <span>Mã hóa đầu-cuối DTLS-SRTP</span>
-              </div>
-              <p className="text-xs text-paper/70 leading-relaxed">
-                Luồng video và âm thanh được bảo vệ khi truyền giữa các thiết bị trong phòng.
-              </p>
-            </div>
-
-            <div className="p-4 rounded-sm bg-room-soft border border-paper/15 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-sm bg-accent text-accent-ink border border-ink flex items-center justify-center shrink-0">
-                <Video className="w-5 h-5" strokeWidth={1.5} />
+          <div className="space-y-3 pt-2">
+            <div className="p-3.5 rounded-xl bg-paper/92 border border-line flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                <Video className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-xs font-semibold text-paper">Hình ảnh HD & Chia sẻ màn hình</p>
-                <p className="text-[11px] text-paper/70">Chat trực tiếp, phòng chờ duyệt và ghi hình nhanh</p>
+                <p className="text-xs font-semibold text-ink">Video HD & chia sẻ màn hình</p>
+                <p className="text-xs text-ink-soft mt-0.5">
+                  Họp nhóm ổn định, chat trực tiếp và ghi hình ngay trong phòng.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-paper/92 border border-line flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-ink">Mã hóa kết nối DTLS-SRTP</p>
+                <p className="text-xs text-ink-soft mt-0.5">
+                  Kiểm soát phòng chờ, khóa phòng và phân quyền chủ phòng.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-paper/92 border border-line flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-coral-soft text-[#A34B42] dark:text-[#E59990] flex items-center justify-center shrink-0">
+                <Users className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-ink">Danh bạ & mời họp Gmail</p>
+                <p className="text-xs text-ink-soft mt-0.5">
+                  Kết bạn, gọi trực tiếp và gửi thư mời họp qua email.
+                </p>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="font-mono text-[11px] uppercase tracking-wider text-paper/50">
-          MeetSpace · Không gian họp trực tuyến
-        </div>
+        <p className="relative z-10 text-xs text-ink-soft">
+          © 2026 MeetSpace
+        </p>
       </div>
 
-      {/* Right Column: Paper Authentication Form */}
-      <div className="flex-1 flex flex-col justify-center items-center p-6 sm:p-12">
-        <div className="bg-paper border border-ink rounded-sm shadow-hard w-full max-w-md space-y-6 p-8 sm:p-10">
-          <div className="lg:hidden flex items-center gap-2.5 mb-2">
-            <MeetSpaceLogo className="w-9 h-9" />
-            <span className="font-editorial font-medium text-lg text-ink">MeetSpace</span>
+      {/* Right Elevated Form Card */}
+      <div className="lg:col-span-7 flex flex-col justify-center items-center p-6 sm:p-10">
+        <div className="w-full max-w-md studio-card rounded-2xl p-7 sm:p-9 space-y-6">
+          <div className="lg:hidden flex items-center gap-2.5">
+            <MeetSpaceLogo className="w-8 h-8" />
+            <span className="text-base font-bold text-ink">MeetSpace</span>
           </div>
 
-          <div>
-            <h1 className="font-editorial text-3xl font-medium text-ink tracking-tight">
-              Đăng nhập <em className="italic text-accent font-normal">tài khoản</em>
+          <div className="space-y-1.5">
+            <h1 className="text-2xl font-bold text-ink tracking-tight">
+              Đăng nhập
             </h1>
-            <p className="text-xs text-ink-soft mt-1.5">
-              Chào mừng bạn quay lại. Nhập thông tin để mở hoặc quản lý chuyến họp.
+            <p className="text-sm text-ink-soft">
+              Nhập tài khoản của bạn để quản lý lịch họp và bắt đầu cuộc gọi.
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
-                Địa chỉ Email
+            <div className="space-y-1.5">
+              <label htmlFor="login-email" className="text-xs font-semibold text-ink block">
+                Địa chỉ email
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
+                <Mail className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" />
                 <Input
+                  id="login-email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  placeholder="ten@example.com"
-                  className="pl-9 text-xs h-10"
+                  placeholder="ban@congty.com"
+                  className="pl-9 h-10"
                 />
               </div>
             </div>
 
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="login-password" className="text-xs font-semibold text-ink">
                   Mật khẩu
                 </label>
                 <Link
                   href="/forgot-password"
-                  className="text-xs font-medium text-accent hover:underline"
+                  className="text-xs font-semibold text-accent hover:underline"
                 >
                   Quên mật khẩu?
                 </Link>
               </div>
               <div className="relative">
-                <Lock className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
+                <Lock className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" />
                 <Input
+                  id="login-password"
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  placeholder="••••••••"
-                  className="pl-9 pr-10 text-xs h-10"
+                  placeholder="Nhập mật khẩu"
+                  className="pl-9 pr-10 h-10"
                 />
                 <button
                   type="button"
@@ -175,24 +202,20 @@ export default function LoginPage() {
                   aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft hover:text-ink cursor-pointer"
                 >
-                  {showPassword ? (
-                    <EyeOff className="w-4 h-4" strokeWidth={1.5} />
-                  ) : (
-                    <Eye className="w-4 h-4" strokeWidth={1.5} />
-                  )}
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-xs pt-1">
-              <label className="flex items-center gap-2 cursor-pointer select-none text-ink-soft">
+            <div className="flex items-center justify-between pt-0.5">
+              <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-ink-soft">
                 <input
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="rounded-sm border-line accent-accent"
+                  className="rounded border-line accent-accent"
                 />
-                <span>Ghi nhớ đăng nhập 30 ngày</span>
+                <span>Ghi nhớ đăng nhập</span>
               </label>
             </div>
 
@@ -200,26 +223,27 @@ export default function LoginPage() {
               type="submit"
               variant="accent"
               disabled={isLoading}
-              className="w-full h-10 text-xs font-medium flex items-center justify-center gap-2"
+              className="w-full h-10 text-sm"
             >
-              <span>{isLoading ? "Đang đăng nhập..." : "Đăng nhập"}</span>
-              <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
+              {isLoading ? "Đang đăng nhập..." : "Đăng nhập"}
             </Button>
           </form>
 
           {process.env.NODE_ENV === "development" && (
-            <button
+            <Button
               type="button"
+              variant="secondary"
               onClick={handleQuickDemo}
-              className="w-full py-2.5 px-3 rounded-sm bg-paper-deep hover:bg-line/40 text-ink border border-ink text-xs font-medium transition-colors cursor-pointer"
+              disabled={isLoading}
+              className="w-full h-9 text-xs"
             >
-              Dùng nhanh tài khoản mẫu (Dev)
-            </button>
+              Đăng nhập nhanh bằng tài khoản mẫu (Dev)
+            </Button>
           )}
 
-          <div className="relative text-center my-3">
+          <div className="relative text-center">
             <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-px bg-line" />
-            <span className="relative bg-paper px-3 font-mono text-[10px] uppercase tracking-wider text-ink-soft">
+            <span className="relative bg-paper px-3 text-xs text-ink-soft">
               Hoặc tiếp tục với
             </span>
           </div>
@@ -247,7 +271,7 @@ export default function LoginPage() {
 
           <p className="text-center text-xs text-ink-soft">
             Chưa có tài khoản?{" "}
-            <Link href="/register" className="font-medium text-accent hover:underline">
+            <Link href="/register" className="font-semibold text-accent hover:underline">
               Đăng ký ngay
             </Link>
           </p>

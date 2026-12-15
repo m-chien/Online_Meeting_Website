@@ -12,14 +12,11 @@ import {
   Moon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { MagneticButton } from "@/components/ui/magnetic-button";
 import { MeetSpaceLogo } from "@/components/ui/brand-icons";
 import { CreateMeetingDialog } from "@/components/shared/create-meeting-dialog";
 import { JoinMeetingDialog } from "@/components/shared/join-meeting-dialog";
 import { useLanguage } from "@/lib/i18n";
 import { useAppTheme } from "@/lib/theme";
-import { useMotionBudget } from "@/lib/motion";
-import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,40 +37,8 @@ export function AppHeader({
 }: AppHeaderProps) {
   const [createOpen, setCreateOpen] = React.useState(false);
   const [joinOpen, setJoinOpen] = React.useState(false);
-  const [isCompact, setIsCompact] = React.useState(false);
-  const headerRef = React.useRef<HTMLElement | null>(null);
-  const budget = useMotionBudget();
   const { language, setLanguage, t, isVietnamese } = useLanguage();
   const { effectiveTheme, togglePaperRoom } = useAppTheme();
-
-  // Shrink header height & strengthen hairline rule cleanly on scroll via GSAP ScrollTrigger
-  React.useEffect(() => {
-    const scroller = document.querySelector("[data-dashboard-scroll]");
-    if (!scroller) return;
-
-    let cancelled = false;
-    let triggerInstance: { kill: () => void } | null = null;
-
-    if (budget !== "none") {
-      Promise.all([import("gsap"), import("gsap/ScrollTrigger")])
-        .then(([{ gsap }, { ScrollTrigger }]) => {
-          if (cancelled) return;
-          gsap.registerPlugin(ScrollTrigger);
-          triggerInstance = ScrollTrigger.create({
-            scroller,
-            start: 28,
-            onEnter: () => setIsCompact(true),
-            onLeaveBack: () => setIsCompact(false),
-          });
-        })
-        .catch(() => {});
-    }
-
-    return () => {
-      cancelled = true;
-      if (triggerInstance) triggerInstance.kill();
-    };
-  }, [budget]);
 
   const openCommandPalette = () => {
     if (typeof window !== "undefined") {
@@ -83,142 +48,105 @@ export function AppHeader({
 
   return (
     <>
-      <header
-        ref={headerRef}
-        className={cn(
-          "sticky top-0 z-20 flex items-center justify-between h-16 px-4 md:px-8 bg-paper transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
-          isCompact
-            ? "border-b border-ink shadow-[0_2px_0_0_#D6CAB6]"
-            : "border-b border-line"
-        )}
-      >
-        {/* Left: Mobile menu button & Header Titles */}
-        <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-20 flex items-center justify-between h-16 px-4 md:px-6 bg-paper/80 backdrop-blur-md border-b border-line shadow-[0_1px_12px_-4px_rgba(15,23,42,0.06)]">
+        {/* Left: Mobile menu button & Search */}
+        <div className="flex items-center gap-3 flex-1 min-w-0">
           <button
             type="button"
             onClick={onToggleMobileMenu}
-            className="editorial-focus md:hidden p-2 rounded-sm text-ink hover:bg-paper-deep transition-colors cursor-pointer"
+            className="md:hidden p-2 rounded-xl text-ink-soft hover:text-ink hover:bg-paper-deep transition-colors cursor-pointer"
             aria-label="Mở thanh điều hướng"
           >
-            <Menu className="w-5 h-5" strokeWidth={1.5} />
+            <Menu className="w-5 h-5" strokeWidth={1.75} />
           </button>
 
           <div className="flex md:hidden items-center gap-2">
-            <MeetSpaceLogo className="w-8 h-8" />
-            <span className="font-editorial font-semibold text-base text-ink tracking-tight">
+            <MeetSpaceLogo className="w-7 h-7" />
+            <span className="font-bold text-sm text-ink tracking-tight">
               MeetSpace
             </span>
           </div>
 
           {title && (
-            <div className="hidden md:block">
-              <h1 className="font-editorial text-lg font-medium text-ink leading-tight">
-                {title}
-              </h1>
-              {subtitle && (
-                <p className="text-xs text-ink-soft hidden sm:block">
-                  {subtitle}
-                </p>
-              )}
+            <div className="hidden md:block mr-4">
+              <h1 className="text-sm font-semibold text-ink leading-tight">{title}</h1>
+              {subtitle && <p className="text-xs text-ink-soft">{subtitle}</p>}
             </div>
           )}
-        </div>
 
-        {/* Center: Single Global Command Trigger */}
-        <div className="hidden lg:flex items-center flex-1 max-w-md mx-6">
+          {/* Global Command Search Trigger */}
           <button
             type="button"
             onClick={openCommandPalette}
-            className="editorial-focus w-full h-9 px-3.5 rounded-sm bg-paper-deep/60 hover:bg-paper-deep border border-line hover:border-ink flex items-center justify-between text-xs text-ink-soft transition-colors cursor-pointer"
-            aria-label={isVietnamese ? "Mở bảng lệnh nhanh" : "Open command palette"}
+            className="hidden sm:flex items-center justify-between w-full max-w-md h-10 px-3.5 rounded-xl bg-paper hover:border-accent/40 border border-line text-xs text-ink-soft shadow-xs transition-all cursor-pointer"
+            aria-label={isVietnamese ? "Tìm kiếm nhanh" : "Quick search"}
           >
             <span className="flex items-center gap-2.5 truncate">
-              <Search className="w-3.5 h-3.5 text-ink-soft shrink-0" strokeWidth={1.5} />
+              <Search className="w-4 h-4 text-accent shrink-0" strokeWidth={1.85} />
               <span className="truncate">
                 {isVietnamese
-                  ? "Tìm chuyến họp, dán mã phòng hoặc gõ lệnh..."
-                  : "Find meeting, paste code, or run command..."}
+                  ? "Tìm cuộc họp, dán mã phòng (msp-...) hoặc mở nhanh..."
+                  : "Search meetings, paste room code, or jump to..."}
               </span>
             </span>
-            <kbd className="font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 bg-paper border border-line text-ink-soft rounded-sm shrink-0">
+            <kbd className="font-mono text-[10px] font-semibold px-2 py-0.5 bg-paper-deep border border-line text-ink-soft rounded-md shrink-0">
               ⌘K
             </kbd>
           </button>
         </div>
 
-        {/* Right: Theme Switcher, Language Switcher & Meeting CTAs */}
-        <div className="flex items-center gap-2 sm:gap-2.5">
-          <Button
+        {/* Right: Theme, Language & Primary Actions */}
+        <div className="flex items-center gap-2">
+          <button
             type="button"
-            variant="outline"
-            size="sm"
             onClick={togglePaperRoom}
             title={
-              effectiveTheme === "paper"
+              effectiveTheme === "room"
                 ? isVietnamese
-                  ? "Chuyển sang Phòng tối ấm"
-                  : "Switch to Warm Room"
+                  ? "Chuyển sang giao diện sáng"
+                  : "Switch to light mode"
                 : isVietnamese
-                ? "Chuyển sang Giấy ấm"
-                : "Switch to Warm Paper"
+                ? "Chuyển sang giao diện tối"
+                : "Switch to dark mode"
             }
-            aria-label={
-              effectiveTheme === "paper"
-                ? "Chuyển sang Phòng tối ấm"
-                : "Chuyển sang Giấy ấm"
-            }
-            className="h-9 px-2.5 gap-1.5 font-mono text-[11px] uppercase tracking-wider"
+            aria-label={isVietnamese ? "Đổi giao diện sáng tối" : "Toggle theme"}
+            className="w-9 h-9 rounded-xl border border-line bg-paper hover:bg-paper-deep flex items-center justify-center text-ink-soft hover:text-ink transition-colors cursor-pointer shadow-xs"
           >
             {effectiveTheme === "room" ? (
-              <Sun className="w-3.5 h-3.5 text-accent" strokeWidth={1.5} />
+              <Sun className="w-4 h-4 text-[#F5B041]" strokeWidth={1.85} />
             ) : (
-              <Moon className="w-3.5 h-3.5 text-ink-soft" strokeWidth={1.5} />
+              <Moon className="w-4 h-4 text-ink" strokeWidth={1.85} />
             )}
-            <span className="hidden xl:inline">
-              {effectiveTheme === "room"
-                ? isVietnamese
-                  ? "Tối ấm"
-                  : "Room"
-                : isVietnamese
-                ? "Giấy ấm"
-                : "Paper"}
-            </span>
-          </Button>
+          </button>
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 px-3 gap-1.5 font-mono text-xs uppercase tracking-wider"
+              <button
+                type="button"
+                aria-label="Language"
+                className="flex items-center gap-1.5 h-9 px-3 rounded-xl border border-line bg-paper hover:bg-paper-deep text-xs font-semibold text-ink-soft hover:text-ink transition-colors cursor-pointer shadow-xs"
               >
-                <Globe className="w-3.5 h-3.5 text-ink-soft" strokeWidth={1.5} />
+                <Globe className="w-3.5 h-3.5 text-cyan" strokeWidth={1.85} />
                 <span>{language === "vi" ? "VI" : "EN"}</span>
-              </Button>
+              </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
-              className="w-40 bg-paper border border-ink rounded-sm shadow-hard p-1 text-ink"
+              className="w-36 bg-paper border border-line rounded-xl shadow-xl p-1"
             >
               <DropdownMenuItem
                 onClick={() => setLanguage("vi")}
-                className="flex items-center justify-between text-xs py-2 px-2.5 cursor-pointer rounded-sm hover:bg-paper-deep"
+                className="flex items-center justify-between text-xs py-2 px-2.5 rounded-lg cursor-pointer"
               >
-                <span className="flex items-center gap-2">
-                  <span className="font-mono text-[10px] uppercase text-ink-soft">VI</span>
-                  <span>Tiếng Việt</span>
-                </span>
-                {language === "vi" && <Check className="w-3.5 h-3.5 text-accent" strokeWidth={1.5} />}
+                <span>Tiếng Việt</span>
+                {language === "vi" && <Check className="w-3.5 h-3.5 text-accent" strokeWidth={2} />}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => setLanguage("en")}
-                className="flex items-center justify-between text-xs py-2 px-2.5 cursor-pointer rounded-sm hover:bg-paper-deep"
+                className="flex items-center justify-between text-xs py-2 px-2.5 rounded-lg cursor-pointer"
               >
-                <span className="flex items-center gap-2">
-                  <span className="font-mono text-[10px] uppercase text-ink-soft">EN</span>
-                  <span>English</span>
-                </span>
-                {language === "en" && <Check className="w-3.5 h-3.5 text-accent" strokeWidth={1.5} />}
+                <span>English</span>
+                {language === "en" && <Check className="w-3.5 h-3.5 text-accent" strokeWidth={2} />}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -227,23 +155,21 @@ export function AppHeader({
             variant="outline"
             size="sm"
             onClick={() => setJoinOpen(true)}
-            className="h-9 flex items-center gap-1.5 text-xs"
+            className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 text-xs"
           >
-            <LogIn className="w-3.5 h-3.5 text-ink" strokeWidth={1.5} />
-            <span className="hidden sm:inline">{t.joinRoom}</span>
+            <LogIn className="w-3.5 h-3.5 text-accent" strokeWidth={2} />
+            <span>{t.joinRoom}</span>
           </Button>
 
-          <MagneticButton>
-            <Button
-              variant="accent"
-              size="sm"
-              onClick={() => setCreateOpen(true)}
-              className="h-9 flex items-center gap-1.5 text-xs px-4"
-            >
-              <Plus className="w-4 h-4" strokeWidth={1.5} />
-              <span>{t.newMeeting}</span>
-            </Button>
-          </MagneticButton>
+          <Button
+            variant="default"
+            size="sm"
+            onClick={() => setCreateOpen(true)}
+            className="inline-flex items-center gap-1.5 h-9 px-4 text-xs"
+          >
+            <Plus className="w-4 h-4" strokeWidth={2.25} />
+            <span className="hidden xs:inline">{t.newMeeting}</span>
+          </Button>
         </div>
       </header>
 

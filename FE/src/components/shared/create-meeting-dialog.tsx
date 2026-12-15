@@ -2,13 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import {
-  Calendar,
-  Video,
-  Lock,
-  ArrowRight,
-  Loader2,
-} from "lucide-react";
+import { Calendar, Video, Lock, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -134,13 +128,13 @@ export function CreateMeetingDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-[500px] p-6">
+      <DialogContent className="sm:max-w-[480px] p-6">
         <DialogHeader>
-          <div className="flex items-center gap-3 mb-1">
-            <span className="p-2 rounded-sm bg-paper-deep text-accent border border-ink">
-              <Video className="w-5 h-5" strokeWidth={1.5} />
+          <div className="flex items-center gap-2.5 mb-1">
+            <span className="w-9 h-9 rounded-lg bg-accent/10 text-accent flex items-center justify-center">
+              <Video className="w-4 h-4" />
             </span>
-            <DialogTitle className="font-editorial text-2xl font-medium">
+            <DialogTitle className="text-lg font-semibold">
               {meetingType === "instant" ? t.instantModalTitle : t.scheduledModalTitle}
             </DialogTitle>
           </div>
@@ -149,37 +143,37 @@ export function CreateMeetingDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {/* Meeting Type Selection */}
-        <div className="bg-paper-deep border border-line grid grid-cols-2 gap-1 p-1 rounded-sm my-2">
+        {/* Segmented Type Selector */}
+        <div className="bg-paper-deep border border-line grid grid-cols-2 gap-1 p-1 rounded-lg my-1">
           <button
             type="button"
             onClick={() => setMeetingType("instant")}
-            className={`flex items-center justify-center gap-2 py-2 px-3 rounded-sm text-xs font-medium transition-colors cursor-pointer ${
+            className={`flex items-center justify-center gap-2 py-2 px-3 rounded-md text-xs font-medium transition-colors cursor-pointer ${
               meetingType === "instant"
-                ? "bg-accent text-accent-ink border border-ink shadow-[1px_1px_0_0_var(--shadow-ink)]"
+                ? "bg-paper text-ink shadow-xs"
                 : "text-ink-soft hover:text-ink"
             }`}
           >
-            <Video className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <Video className="w-3.5 h-3.5" />
             {t.startInstantMeeting}
           </button>
           <button
             type="button"
             onClick={() => setMeetingType("scheduled")}
-            className={`flex items-center justify-center gap-2 py-2 px-3 rounded-sm text-xs font-medium transition-colors cursor-pointer ${
+            className={`flex items-center justify-center gap-2 py-2 px-3 rounded-md text-xs font-medium transition-colors cursor-pointer ${
               meetingType === "scheduled"
-                ? "bg-accent text-accent-ink border border-ink shadow-[1px_1px_0_0_var(--shadow-ink)]"
+                ? "bg-paper text-ink shadow-xs"
                 : "text-ink-soft hover:text-ink"
             }`}
           >
-            <Calendar className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <Calendar className="w-3.5 h-3.5" />
             {t.scheduleForLater}
           </button>
         </div>
 
         <div className="space-y-4 py-2">
-          <div>
-            <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-ink block">
               {t.meetingTopicLabel}
             </label>
             <Input
@@ -190,16 +184,16 @@ export function CreateMeetingDialog({
             />
           </div>
 
-          <div className="bg-paper-deep/60 border border-line px-3.5 py-2.5 rounded-sm font-mono text-[11px] text-ink-soft">
+          <div className="bg-paper-deep/60 border border-line px-3.5 py-2.5 rounded-lg text-xs text-ink-soft">
             {isVietnamese
-              ? "Mã chuyến & đường dẫn phòng họp (vd. msp-xxx-xxx) sẽ được cấp tự động ngay khi khởi tạo."
-              : "A unique meeting code and room link will be generated automatically once created."}
+              ? "Mã phòng và đường dẫn mời họp (vd. msp-xxx-xxx) sẽ được tạo tự động."
+              : "A unique meeting code and room link will be generated automatically."}
           </div>
 
           {meetingType === "scheduled" && (
-            <div className="grid grid-cols-3 gap-2.5 pt-1">
-              <div>
-                <label className="font-mono text-[10px] uppercase tracking-wider text-ink-soft mb-1 block">
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-ink block">
                   {isVietnamese ? "Ngày họp" : "Date"}
                 </label>
                 <Input
@@ -213,8 +207,8 @@ export function CreateMeetingDialog({
                   className="text-xs h-9"
                 />
               </div>
-              <div>
-                <label className="font-mono text-[10px] uppercase tracking-wider text-ink-soft mb-1 block">
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-ink block">
                   {isVietnamese ? "Bắt đầu" : "Start"}
                 </label>
                 <Input
@@ -227,8 +221,8 @@ export function CreateMeetingDialog({
                   className="text-xs h-9"
                 />
               </div>
-              <div>
-                <label className="font-mono text-[10px] uppercase tracking-wider text-ink-soft mb-1 block">
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-ink block">
                   {isVietnamese ? "Kết thúc" : "End"}
                 </label>
                 <Input
@@ -245,10 +239,10 @@ export function CreateMeetingDialog({
           )}
 
           {/* Waiting Room Option */}
-          <div className="bg-paper-deep/60 border border-line p-3.5 rounded-sm space-y-2">
+          <div className="bg-paper-deep/50 border border-line p-3.5 rounded-xl space-y-1.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Lock className="w-4 h-4 text-ink-soft" strokeWidth={1.5} />
+                <Lock className="w-4 h-4 text-ink-soft" />
                 <span className="text-xs font-medium text-ink">{t.waitingRoomOption}</span>
               </div>
               <Switch
@@ -256,21 +250,21 @@ export function CreateMeetingDialog({
                 onCheckedChange={setWaitingRoomEnabled}
               />
             </div>
-            <p className="text-[11px] text-ink-soft">
+            <p className="text-xs text-ink-soft">
               {isVietnamese
-                ? "Khi bật, người tham gia phải chờ chủ phòng duyệt trước khi vào."
+                ? "Khi bật, người tham gia cần được chủ phòng duyệt trước khi vào."
                 : "When enabled, participants wait for host approval before entering."}
             </p>
           </div>
 
           {errorMessage && (
-            <p className="text-xs text-danger bg-danger/10 p-2.5 rounded-sm border border-danger/40">
+            <p className="text-xs text-danger bg-danger/10 p-2.5 rounded-lg border border-danger/25">
               {errorMessage}
             </p>
           )}
         </div>
 
-        <DialogFooter className="gap-2 sm:gap-2">
+        <DialogFooter className="gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
             {t.cancel}
           </Button>
@@ -278,18 +272,15 @@ export function CreateMeetingDialog({
             variant="accent"
             onClick={handleCreateMeeting}
             disabled={isSubmitting}
-            className="flex items-center gap-1.5"
+            className="gap-1.5"
           >
             {isSubmitting ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
+                <Loader2 className="w-4 h-4 animate-spin" />
                 <span>{isVietnamese ? "Đang tạo phòng..." : "Creating..."}</span>
               </>
             ) : (
-              <>
-                <span>{meetingType === "instant" ? t.startInstantBtn : t.scheduleSubmitBtn}</span>
-                <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
-              </>
+              <span>{meetingType === "instant" ? t.startInstantBtn : t.scheduleSubmitBtn}</span>
             )}
           </Button>
         </DialogFooter>

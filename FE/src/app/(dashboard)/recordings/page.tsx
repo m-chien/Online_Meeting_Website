@@ -96,77 +96,87 @@ export default function RecordingsPage() {
         : `/recordings/${rec.id}`;
     navigator.clipboard.writeText(url);
     setCopiedId(rec.id);
-    toast(isVietnamese ? "Đã chép đường dẫn bản ghi." : "Recording link copied.");
+    toast.success(isVietnamese ? "Đã sao chép đường dẫn bản ghi" : "Recording link copied");
     window.setTimeout(() => setCopiedId(null), 2000);
   };
 
   return (
-    <div className="px-4 md:px-8 py-7 max-w-7xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-line">
-        <div>
-          <span className="font-mono text-[11px] uppercase tracking-widest text-ink-soft block mb-1.5">
-            {isVietnamese ? "KHO BẢN GHI" : "RECORDING ARCHIVE"}
-          </span>
-          <h1 className="font-editorial text-[clamp(2rem,4vw,3.25rem)] font-medium text-ink leading-[1.1] tracking-tight">
-            {t.recordingsTitle}
-          </h1>
-          <p className="text-xs sm:text-sm text-ink-soft mt-1">{t.recordingsSubtitle}</p>
+    <div className="px-4 md:px-8 py-6 max-w-7xl mx-auto space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-coral-soft text-[#A34B42] dark:text-[#E59990] border border-coral/25 flex items-center justify-center shrink-0">
+            <Film className="w-5 h-5" />
+          </div>
+          <div className="space-y-0.5">
+            <h1 className="text-2xl font-extrabold text-ink tracking-tight">
+              {t.recordingsTitle}
+            </h1>
+            <p className="text-sm text-ink-soft">{t.recordingsSubtitle}</p>
+          </div>
         </div>
 
-        <div className="bg-paper border border-ink shadow-hard-sm flex items-center gap-2 self-start sm:self-end text-xs text-ink-soft px-3.5 py-2 rounded-sm">
-          <HardDrive className="w-4 h-4 text-accent" strokeWidth={1.5} />
+        <div className="studio-card flex items-center gap-2 self-start sm:self-center text-xs text-ink-soft px-4 py-2.5 rounded-xl">
+          <HardDrive className="w-4 h-4 text-coral" />
           <span>
-            {t.storageUsed} <strong className="font-mono text-ink font-medium">{recordings.length} tệp</strong>
+            {t.storageUsed}{" "}
+            <strong className="font-semibold text-ink tabular-nums">
+              {recordings.length} {isVietnamese ? "tệp" : "files"}
+            </strong>
           </span>
         </div>
       </div>
 
-      <div className="bg-paper border border-ink rounded-sm shadow-hard-sm p-3.5 flex items-center justify-between gap-4">
+      <div className="studio-card rounded-2xl p-3.5 flex items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
+          <Search className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t.searchRecordingsPlaceholder}
-            className="pl-9 bg-paper-deep/45 text-xs h-9"
+            className="pl-9 h-9"
           />
         </div>
-        <Badge variant="accent" className="text-xs">
+        <Badge variant="accent">
           {recordings.length} {t.savedRecordingsCount}
         </Badge>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="bg-paper border border-ink rounded-sm shadow-hard p-12 text-center space-y-2">
-          <Film className="w-8 h-8 text-ink-soft mx-auto" strokeWidth={1.5} />
-          <h3 className="font-editorial text-xl font-medium text-ink">
+        <div className="bg-paper border border-line rounded-xl py-16 px-6 text-center space-y-2.5">
+          <div className="w-12 h-12 rounded-xl bg-paper-deep text-ink-soft flex items-center justify-center mx-auto">
+            <Film className="w-5 h-5" />
+          </div>
+          <h3 className="text-base font-semibold text-ink">
             {isVietnamese ? "Chưa có bản ghi hình nào" : "No saved recordings yet"}
           </h3>
-          <p className="text-xs text-ink-soft">
+          <p className="text-sm text-ink-soft max-w-sm mx-auto">
             {isVietnamese
-              ? "Khi bạn bấm Ghi hình trong phòng họp, bản ghi sẽ xuất hiện tại đây."
+              ? "Khi bạn bấm Ghi hình trong phòng họp, video sẽ tự động lưu tại đây."
               : "Recordings captured during meetings will appear here."}
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filtered.map((rec) => (
             <div
               key={rec.id}
-              className="bg-paper border border-ink rounded-sm shadow-hard overflow-hidden group flex flex-col justify-between"
+              className="studio-card studio-card-hover rounded-2xl overflow-hidden group flex flex-col justify-between"
             >
               <div
                 onClick={() => handleOpenPlayer(rec)}
-                className="relative h-44 w-full bg-room text-paper border-b border-ink overflow-hidden cursor-pointer flex items-center justify-center"
+                className="relative h-44 w-full bg-[#F2DFDD] dark:bg-[#342422] border-b border-line overflow-hidden cursor-pointer flex items-center justify-center"
               >
-                <div className="w-12 h-12 rounded-sm bg-accent text-accent-ink border border-ink flex items-center justify-center shadow-hard-room group-hover:translate-x-[1px] group-hover:translate-y-[1px] transition-transform">
-                  <Play className="w-5 h-5 ml-0.5" strokeWidth={1.5} />
+                <div className="studio-blueprint-grid absolute inset-0 pointer-events-none opacity-85" />
+                <div className="relative z-10 w-44 h-26 rounded-xl bg-paper/92 border border-line shadow-sm flex items-center justify-center transition-transform duration-250 group-hover:scale-105">
+                  <div className="w-12 h-12 rounded-full studio-btn-live text-coral-ink flex items-center justify-center">
+                    <Play className="w-5 h-5 ml-0.5 fill-current" />
+                  </div>
                 </div>
 
-                <div className="absolute bottom-3 right-3 px-2 py-0.5 rounded-sm bg-room-soft text-paper text-[11px] font-mono border border-paper/20">
+                <div className="absolute bottom-3 right-3 px-2 py-0.5 rounded-md bg-paper/90 border border-line text-ink text-[11px] font-mono tabular-nums">
                   {rec.duration}
                 </div>
-                <div className="absolute top-3 left-3 px-2 py-0.5 rounded-sm bg-room-soft text-paper text-[11px] font-mono border border-paper/20">
+                <div className="absolute top-3 left-3 px-2 py-0.5 rounded-md bg-paper/90 border border-line text-ink-soft text-[11px] font-mono">
                   {rec.fileSize}
                 </div>
               </div>
@@ -175,7 +185,7 @@ export default function RecordingsPage() {
                 <div>
                   <h3
                     onClick={() => handleOpenPlayer(rec)}
-                    className="font-editorial text-lg font-medium text-ink group-hover:text-accent transition-colors line-clamp-1 cursor-pointer"
+                    className="text-base font-semibold text-ink group-hover:text-accent transition-colors line-clamp-1 cursor-pointer"
                   >
                     {rec.title}
                   </h3>
@@ -183,13 +193,13 @@ export default function RecordingsPage() {
                     {t.recordedBy} {rec.hostName}
                   </p>
 
-                  <div className="flex items-center gap-4 mt-3 font-mono text-[11px] text-ink-soft">
-                    <span className="flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <div className="flex items-center gap-4 mt-3 text-xs text-ink-soft">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5" />
                       {rec.date}
                     </span>
-                    <span className="flex items-center gap-1.5">
-                      <Eye className="w-3.5 h-3.5 text-accent" strokeWidth={1.5} />
+                    <span className="inline-flex items-center gap-1.5">
+                      <Eye className="w-3.5 h-3.5 text-accent" />
                       {rec.views} {t.viewsCount}
                     </span>
                   </div>
@@ -197,38 +207,40 @@ export default function RecordingsPage() {
 
                 <div className="mt-4 pt-3.5 border-t border-line flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <button
+                    <Button
                       type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={() => handleShare(rec)}
-                      title={t.shareRecording}
-                      className="px-2.5 py-1.5 rounded-sm border border-line bg-paper hover:border-ink text-ink-soft hover:text-ink text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="h-8 text-xs gap-1.5"
                     >
                       {copiedId === rec.id ? (
-                        <Check className="w-3.5 h-3.5 text-moss" strokeWidth={1.5} />
+                        <Check className="w-3.5 h-3.5 text-moss" />
                       ) : (
-                        <Share2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                        <Share2 className="w-3.5 h-3.5" />
                       )}
                       <span>{t.shareRecording}</span>
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button
                       type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={() => handleDownloadFile(rec)}
-                      title={t.exportRecording}
-                      className="px-2.5 py-1.5 rounded-sm border border-line bg-paper hover:border-ink text-ink-soft hover:text-ink text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="h-8 text-xs gap-1.5"
                     >
-                      <Download className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <Download className="w-3.5 h-3.5" />
                       <span>{t.exportRecording}</span>
-                    </button>
+                    </Button>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => handleDelete(rec.id)}
                     title={t.deleteRecording}
-                    className="p-2 rounded-sm text-ink-soft hover:text-danger hover:bg-danger/10 transition-colors cursor-pointer"
+                    className="p-2 rounded-lg text-ink-soft hover:text-danger hover:bg-danger/10 transition-colors cursor-pointer"
                   >
-                    <Trash2 className="w-4 h-4" strokeWidth={1.5} />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -241,7 +253,7 @@ export default function RecordingsPage() {
         open={!!selectedRecording}
         onOpenChange={(open) => !open && setSelectedRecording(null)}
       >
-        <DialogContent className="sm:max-w-3xl p-0 overflow-hidden bg-room border-paper/20 text-paper rounded-sm">
+        <DialogContent className="sm:max-w-3xl p-0 overflow-hidden bg-room border-white/10 text-white rounded-2xl">
           <div className="relative aspect-video bg-black flex items-center justify-center overflow-hidden">
             {selectedRecording?.downloadUrl ? (
               <video
@@ -252,19 +264,19 @@ export default function RecordingsPage() {
               />
             ) : (
               <div className="flex flex-col items-center justify-center p-6 text-center space-y-2">
-                <Film className="w-10 h-10 text-accent" strokeWidth={1.5} />
-                <p className="font-editorial text-lg font-medium">{selectedRecording?.title}</p>
-                <p className="text-xs text-paper/65 font-mono">
+                <Film className="w-10 h-10 text-accent" />
+                <p className="text-base font-semibold">{selectedRecording?.title}</p>
+                <p className="text-xs text-white/65 font-mono">
                   {isVietnamese ? "Thời lượng:" : "Duration:"} {selectedRecording?.duration}
                 </p>
               </div>
             )}
           </div>
 
-          <div className="p-4 bg-room-soft flex items-center justify-between border-t border-paper/15">
+          <div className="p-4 bg-room-soft flex items-center justify-between border-t border-white/10">
             <div>
-              <h4 className="font-editorial text-base font-medium">{selectedRecording?.title}</h4>
-              <p className="text-xs text-paper/65">
+              <h4 className="text-sm font-semibold text-white">{selectedRecording?.title}</h4>
+              <p className="text-xs text-white/60">
                 {t.recordedBy} {selectedRecording?.hostName} · {selectedRecording?.date}
               </p>
             </div>

@@ -4,13 +4,12 @@ import * as React from "react";
 import Link from "next/link";
 import {
   Calendar as CalendarIcon,
-  Wifi,
-  ArrowUpRight,
   Video,
   LogIn,
   Film,
+  Plus,
 } from "lucide-react";
-import { MagneticButton } from "@/components/ui/magnetic-button";
+import { Button } from "@/components/ui/button";
 import { FeaturedMeetingCard } from "@/components/dashboard/featured-meeting-card";
 import { ParticipantStrip } from "@/components/dashboard/participant-strip";
 import { MeetingInsights } from "@/components/dashboard/meeting-insights";
@@ -28,7 +27,19 @@ export default function DashboardPage() {
   const [createOpen, setCreateOpen] = React.useState(false);
   const [joinOpen, setJoinOpen] = React.useState(false);
   const { t, isVietnamese } = useLanguage();
-  const currentDate = isVietnamese ? "Thứ Năm, 19 tháng 11, 2026" : "Thursday, November 19, 2026";
+
+  const currentDate = React.useMemo(() => {
+    try {
+      return new Intl.DateTimeFormat(isVietnamese ? "vi-VN" : "en-US", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }).format(new Date());
+    } catch {
+      return "";
+    }
+  }, [isVietnamese]);
 
   React.useEffect(() => {
     authApi
@@ -97,133 +108,118 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="px-4 md:px-8 py-7 max-w-7xl mx-auto space-y-7">
-      {/* Top Greeting Hero — Matches Editorial Station Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-line">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="font-mono text-[11px] uppercase tracking-widest text-ink-soft">
-              {isVietnamese ? "NHÀ GA HỌP · BẢNG ĐIỀU KHIỂN" : "MEETING STATION · OVERVIEW"}
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm font-mono text-[11px] uppercase tracking-wider bg-paper-deep text-ink border border-line">
-              <span className="w-2 h-2 rounded-full bg-moss" />
-              {t.statusOnline}
-            </span>
+    <div className="px-4 md:px-8 py-6 max-w-7xl mx-auto space-y-6">
+      {/* Ceramic Welcome Deck */}
+      <section className="relative rounded-2xl studio-stage text-ink overflow-hidden px-6 py-6 sm:px-7">
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-accent-soft border border-accent/25 text-[11px] font-semibold text-accent">
+              <span className="w-1.5 h-1.5 rounded-full bg-moss tally-ready" />
+              <span className="capitalize">{currentDate || t.statusOnline}</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+              {t.greeting}, {userName}
+            </h1>
+            <p className="text-sm text-ink-soft">{t.dashboardSubtitle}</p>
           </div>
-          <h1 className="font-editorial text-[clamp(2.25rem,4.8vw,4rem)] font-medium text-ink leading-[1.08] tracking-[-0.025em]">
-            {t.greeting}, <em className="italic text-accent font-normal">{userName}</em>
-          </h1>
-          <p className="text-sm text-ink-soft">
-            {t.dashboardSubtitle}
-          </p>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              variant="outline"
+              size="default"
+              onClick={() => setJoinOpen(true)}
+              className="gap-1.5"
+            >
+              <LogIn className="w-4 h-4 text-accent" />
+              <span>{isVietnamese ? "Tham gia bằng mã" : "Join with code"}</span>
+            </Button>
+            <Button
+              variant="accent"
+              size="default"
+              onClick={() => setCreateOpen(true)}
+              className="gap-1.5 px-5"
+            >
+              <Plus className="w-4 h-4" strokeWidth={2.25} />
+              <span>{isVietnamese ? "Cuộc họp mới" : "New meeting"}</span>
+            </Button>
+          </div>
         </div>
+      </section>
 
-        {/* Date & Status */}
-        <div className="flex items-center gap-2.5 self-start sm:self-end">
-          <div className="bg-paper border border-ink shadow-hard-sm flex items-center gap-2 px-3 py-1.5 rounded-sm text-xs text-ink">
-            <CalendarIcon className="w-3.5 h-3.5 text-accent" strokeWidth={1.5} />
-            <span className="font-mono text-[11px] uppercase tracking-wider">{currentDate}</span>
-          </div>
-
-          <div className="bg-paper border border-line hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-sm font-mono text-[11px] uppercase tracking-wider text-ink-soft">
-            <Wifi className="w-3.5 h-3.5 text-moss" strokeWidth={1.5} />
-            <span>WebRTC</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Asymmetric Editorial Action Strip — Unified Paper & Ink Palette */}
-      <div className="bg-paper border border-ink rounded-sm shadow-hard p-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-line">
-        <div className="p-3.5 flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-accent">
-              01 · {isVietnamese ? "MỞ CHUYẾN NGAY" : "INSTANT"}
-            </span>
-            <Video className="w-4 h-4 text-accent" strokeWidth={1.5} />
+      {/* Quick Action Deck (Cohesive 2-Pigment Ceramic Tiles, zero rainbow top stripes) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <button
+          type="button"
+          onClick={() => setCreateOpen(true)}
+          className="studio-card studio-card-hover rounded-2xl p-4 text-left cursor-pointer flex items-start gap-3.5"
+        >
+          <div className="w-11 h-11 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
+            <Video className="w-5 h-5" />
           </div>
           <div>
-            <div className="font-editorial text-lg font-medium text-ink">
-              {isVietnamese ? "Cuộc họp mới" : "New Meeting"}
-            </div>
-            <p className="text-[11px] text-ink-soft mt-0.5 mb-3">
-              {isVietnamese ? "Mở phòng gọi video tức thì" : "Start an instant video call"}
+            <p className="text-sm font-bold text-ink">
+              {isVietnamese ? "Tạo cuộc họp mới" : "New meeting"}
             </p>
-            <MagneticButton>
-              <button
-                type="button"
-                onClick={() => setCreateOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-accent text-accent-ink border border-ink text-xs font-medium shadow-hard-sm hard-press-sm cursor-pointer"
-              >
-                <span>{isVietnamese ? "Mở phòng ngay" : "Launch Room"}</span>
-                <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.5} />
-              </button>
-            </MagneticButton>
+            <p className="text-xs text-ink-soft mt-0.5">
+              {isVietnamese ? "Mở phòng gọi video tức thì" : "Start an instant call"}
+            </p>
           </div>
-        </div>
+        </button>
 
         <button
           type="button"
           onClick={() => setJoinOpen(true)}
-          className="p-3.5 text-left hover:bg-paper-deep/55 transition-colors flex flex-col justify-between gap-3 cursor-pointer group"
+          className="studio-card studio-card-hover rounded-2xl p-4 text-left cursor-pointer flex items-start gap-3.5"
         >
-          <div className="flex items-center justify-between w-full">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-ink-soft">
-              02 · {isVietnamese ? "LÊN TÀU" : "BOARD"}
-            </span>
-            <LogIn className="w-4 h-4 text-ink-soft group-hover:text-accent transition-colors" strokeWidth={1.5} />
+          <div className="w-11 h-11 rounded-xl bg-paper-deep text-ink flex items-center justify-center shrink-0">
+            <LogIn className="w-5 h-5" />
           </div>
           <div>
-            <div className="font-editorial text-lg font-medium text-ink group-hover:text-accent transition-colors">
-              {isVietnamese ? "Tham gia phòng" : "Join Meeting"}
-            </div>
-            <p className="text-[11px] text-ink-soft mt-0.5">
-              {isVietnamese ? "Nhập mã phòng hoặc link mời" : "Enter room code or invite link"}
+            <p className="text-sm font-bold text-ink">
+              {isVietnamese ? "Tham gia phòng" : "Join meeting"}
+            </p>
+            <p className="text-xs text-ink-soft mt-0.5">
+              {isVietnamese ? "Nhập mã hoặc dán liên kết" : "Enter code or invite link"}
             </p>
           </div>
         </button>
 
         <Link
           href="/schedule"
-          className="p-3.5 text-left hover:bg-paper-deep/55 transition-colors flex flex-col justify-between gap-3 group"
+          className="studio-card studio-card-hover rounded-2xl p-4 text-left flex items-start gap-3.5"
         >
-          <div className="flex items-center justify-between w-full">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-ink-soft">
-              03 · {isVietnamese ? "BẢNG GIỜ" : "SCHEDULE"}
-            </span>
-            <CalendarIcon className="w-4 h-4 text-ink-soft group-hover:text-accent transition-colors" strokeWidth={1.5} />
+          <div className="w-11 h-11 rounded-xl bg-paper-deep text-ink flex items-center justify-center shrink-0">
+            <CalendarIcon className="w-5 h-5" />
           </div>
           <div>
-            <div className="font-editorial text-lg font-medium text-ink group-hover:text-accent transition-colors">
+            <p className="text-sm font-bold text-ink">
               {isVietnamese ? "Lên lịch họp" : "Schedule"}
-            </div>
-            <p className="text-[11px] text-ink-soft mt-0.5">
-              {isVietnamese ? "Đặt hẹn & gửi lời mời trước" : "Plan sessions & send invites"}
+            </p>
+            <p className="text-xs text-ink-soft mt-0.5">
+              {isVietnamese ? "Đặt lịch và gửi lời mời email" : "Plan sessions & send invites"}
             </p>
           </div>
         </Link>
 
         <Link
           href="/recordings"
-          className="p-3.5 text-left hover:bg-paper-deep/55 transition-colors flex flex-col justify-between gap-3 group"
+          className="studio-card studio-card-hover rounded-2xl p-4 text-left flex items-start gap-3.5"
         >
-          <div className="flex items-center justify-between w-full">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-ink-soft">
-              04 · {isVietnamese ? "LƯU TRỮ" : "ARCHIVE"}
-            </span>
-            <Film className="w-4 h-4 text-ink-soft group-hover:text-accent transition-colors" strokeWidth={1.5} />
+          <div className="w-11 h-11 rounded-xl bg-coral-soft text-[#A34B42] dark:text-[#E59990] flex items-center justify-center shrink-0">
+            <Film className="w-5 h-5" />
           </div>
           <div>
-            <div className="font-editorial text-lg font-medium text-ink group-hover:text-accent transition-colors">
+            <p className="text-sm font-bold text-ink">
               {isVietnamese ? "Bản ghi hình" : "Recordings"}
-            </div>
-            <p className="text-[11px] text-ink-soft mt-0.5">
+            </p>
+            <p className="text-xs text-ink-soft mt-0.5">
               {isVietnamese ? "Xem lại video đã lưu trữ" : "Watch saved call recordings"}
             </p>
           </div>
         </Link>
       </div>
 
-      {/* 2-Column Responsive Dashboard Body */}
+      {/* Main 2-Column Content */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 space-y-6">
           <FeaturedMeetingCard

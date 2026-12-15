@@ -347,46 +347,49 @@ export default function SchedulePage() {
   const formattedSelectedDate = selectedDate.split("-").reverse().join("/");
 
   return (
-    <div className="px-4 md:px-8 py-7 max-w-7xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-line">
-        <div>
-          <span className="font-mono text-[11px] uppercase tracking-widest text-ink-soft block mb-1.5">
-            {isVietnamese ? "LỊCH KHỞI HÀNH THÁNG" : "MONTHLY TIMETABLE"}
-          </span>
-          <h1 className="font-editorial text-[clamp(2rem,4vw,3.25rem)] font-medium text-ink leading-[1.1] tracking-tight">
-            {t.schedulePageTitle}
-          </h1>
-          <p className="text-xs sm:text-sm text-ink-soft mt-1">{t.schedulePageSubtitle}</p>
+    <div className="px-4 md:px-8 py-6 max-w-7xl mx-auto space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-accent-soft text-accent border border-accent/20 flex items-center justify-center shrink-0">
+            <CalendarIcon className="w-5 h-5" />
+          </div>
+          <div className="space-y-0.5">
+            <h1 className="text-2xl font-extrabold text-ink tracking-tight">
+              {t.schedulePageTitle}
+            </h1>
+            <p className="text-sm text-ink-soft">{t.schedulePageSubtitle}</p>
+          </div>
         </div>
 
         <Button
           variant="accent"
+          size="sm"
           onClick={() => openScheduleModalForDate(selectedDate)}
-          className="flex items-center gap-1.5 text-xs self-start sm:self-end"
+          className="gap-1.5 h-9 px-4 self-start sm:self-center"
         >
-          <Plus className="w-4 h-4" strokeWidth={1.5} />
+          <Plus className="w-4 h-4" />
           <span>{t.scheduleForLater}</span>
         </Button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="bg-paper border border-ink rounded-sm shadow-hard lg:col-span-8 p-5 sm:p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-line">
+        <div className="studio-card rounded-2xl lg:col-span-8 p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-line">
             <div className="flex items-center gap-3 flex-wrap">
-              <h2 className="font-editorial text-xl font-medium text-ink">{monthHeading}</h2>
-              <div className="bg-paper-deep border border-line flex items-center gap-1 p-0.5 rounded-sm">
+              <h2 className="text-lg font-semibold text-ink">{monthHeading}</h2>
+              <div className="bg-paper-deep border border-line flex items-center gap-0.5 p-0.5 rounded-lg">
                 <button
                   type="button"
                   onClick={handlePrevPeriod}
                   aria-label="Tháng trước"
-                  className="p-1.5 rounded-sm text-ink-soft hover:text-ink hover:bg-paper transition-colors cursor-pointer"
+                  className="p-1.5 rounded-md text-ink-soft hover:text-ink hover:bg-paper transition-colors cursor-pointer"
                 >
-                  <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
+                  <ChevronLeft className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
                   onClick={handleJumpToday}
-                  className="px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-ink-soft hover:text-ink hover:bg-paper rounded-sm transition-colors cursor-pointer"
+                  className="px-2.5 py-1 text-xs font-medium text-ink-soft hover:text-ink hover:bg-paper rounded-md transition-colors cursor-pointer"
                 >
                   {isVietnamese ? "Hôm nay" : "Today"}
                 </button>
@@ -394,14 +397,14 @@ export default function SchedulePage() {
                   type="button"
                   onClick={handleNextPeriod}
                   aria-label="Tháng sau"
-                  className="p-1.5 rounded-sm text-ink-soft hover:text-ink hover:bg-paper transition-colors cursor-pointer"
+                  className="p-1.5 rounded-md text-ink-soft hover:text-ink hover:bg-paper transition-colors cursor-pointer"
                 >
-                  <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
+                  <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
-            <div className="bg-paper-deep border border-line flex p-1 rounded-sm self-start sm:self-auto">
+            <div className="bg-paper-deep border border-line flex p-1 rounded-lg self-start sm:self-auto">
               {[
                 { id: "month" as const, label: isVietnamese ? "Tháng" : "Month" },
                 { id: "week" as const, label: isVietnamese ? "Tuần" : "Week" },
@@ -411,9 +414,9 @@ export default function SchedulePage() {
                   key={mode.id}
                   type="button"
                   onClick={() => setViewMode(mode.id)}
-                  className={`px-3 py-1 text-xs font-medium rounded-sm transition-colors cursor-pointer ${
+                  className={`px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                     viewMode === mode.id
-                      ? "bg-accent text-accent-ink border border-ink"
+                      ? "bg-paper text-ink shadow-xs"
                       : "text-ink-soft hover:text-ink"
                   }`}
                 >
@@ -425,7 +428,7 @@ export default function SchedulePage() {
 
           {viewMode === "month" && (
             <>
-              <div className="grid grid-cols-7 gap-1 text-center font-mono text-[11px] uppercase tracking-wider text-ink-soft pb-1">
+              <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-ink-soft pb-1">
                 {weekDays.map((d) => (
                   <div key={d}>{d}</div>
                 ))}
@@ -435,7 +438,7 @@ export default function SchedulePage() {
                 {leadingEmptyDays.map((blank) => (
                   <div
                     key={`blank-${blank}`}
-                    className="min-h-[76px] sm:min-h-[88px] rounded-sm bg-paper-deep/15 border border-line/40"
+                    className="min-h-[76px] sm:min-h-[88px] rounded-lg bg-paper-deep/25 border border-line/50"
                     aria-hidden="true"
                   />
                 ))}
@@ -451,26 +454,26 @@ export default function SchedulePage() {
                       type="button"
                       key={dateKey}
                       onClick={() => setSelectedDate(dateKey)}
-                      className={`min-h-[76px] sm:min-h-[88px] p-2 rounded-sm border transition-colors text-xs flex flex-col justify-between text-left cursor-pointer ${
+                      className={`min-h-[76px] sm:min-h-[88px] p-2 rounded-lg border transition-all text-xs flex flex-col justify-between text-left cursor-pointer ${
                         isSelected
-                          ? "bg-accent/10 border-accent shadow-hard-sm"
+                          ? "bg-accent/5 border-accent ring-1 ring-accent/25"
                           : isToday
-                          ? "bg-paper border-ink"
-                          : "bg-paper-deep/40 border-line hover:border-ink"
+                          ? "bg-paper border-accent/50"
+                          : "bg-paper border-line hover:border-ink/25"
                       }`}
                     >
                       <div className="flex items-center justify-between w-full">
                         <span
-                          className={`font-mono text-xs font-medium ${
+                          className={`text-xs font-medium tabular-nums ${
                             isToday
-                              ? "w-6 h-6 rounded-sm bg-accent text-accent-ink border border-ink flex items-center justify-center"
+                              ? "w-6 h-6 rounded-full bg-accent text-accent-ink flex items-center justify-center"
                               : "text-ink"
                           }`}
                         >
                           {day}
                         </span>
                         {dayEvents.length > 0 && !isToday && (
-                          <span className="w-2 h-2 rounded-full bg-accent" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-accent" />
                         )}
                       </div>
 
@@ -479,17 +482,17 @@ export default function SchedulePage() {
                           {dayEvents.slice(0, 2).map((ev) => (
                             <div
                               key={ev.id}
-                              className={`px-1.5 py-0.5 rounded-sm text-[10px] truncate font-mono ${
+                              className={`px-1.5 py-0.5 rounded text-[10px] truncate font-medium ${
                                 ev.status === "in_progress"
                                   ? "bg-accent text-accent-ink"
-                                  : "bg-paper text-ink border border-line"
+                                  : "bg-paper-deep text-ink"
                               }`}
                             >
                               {ev.startTime} {ev.title}
                             </div>
                           ))}
                           {dayEvents.length > 2 && (
-                            <div className="text-[10px] font-mono text-ink-soft pl-0.5">
+                            <div className="text-[10px] text-ink-soft pl-0.5">
                               +{dayEvents.length - 2}
                             </div>
                           )}
@@ -513,17 +516,17 @@ export default function SchedulePage() {
                   <div
                     key={wd.dateKey}
                     onClick={() => setSelectedDate(wd.dateKey)}
-                    className={`min-h-[210px] p-3 rounded-sm border space-y-2.5 cursor-pointer transition-colors ${
+                    className={`min-h-[210px] p-3 rounded-lg border space-y-2.5 cursor-pointer transition-all ${
                       isSelected
-                        ? "bg-accent/10 border-accent shadow-hard-sm"
-                        : "bg-paper-deep/35 border-line hover:border-ink"
+                        ? "bg-accent/5 border-accent"
+                        : "bg-paper border-line hover:border-ink/25"
                     }`}
                   >
                     <div className="flex items-center justify-between pb-2 border-b border-line">
-                      <span className="font-mono text-[10px] uppercase text-ink-soft">{wd.label}</span>
+                      <span className="text-xs font-medium text-ink-soft">{wd.label}</span>
                       <span
-                        className={`font-mono text-xs font-medium px-1.5 py-0.5 rounded-sm ${
-                          isToday ? "bg-accent text-accent-ink border border-ink" : "text-ink"
+                        className={`text-xs font-medium px-1.5 py-0.5 rounded-md tabular-nums ${
+                          isToday ? "bg-accent text-accent-ink" : "text-ink"
                         }`}
                       >
                         {wd.dayNum}/{wd.monthNum}
@@ -532,17 +535,17 @@ export default function SchedulePage() {
 
                     <div className="space-y-1.5">
                       {dayEvents.length === 0 ? (
-                        <p className="text-[11px] text-ink-soft/70">—</p>
+                        <p className="text-xs text-ink-soft/60">—</p>
                       ) : (
                         dayEvents.map((ev) => (
                           <Link
                             key={ev.id}
                             href={`/meeting/${ev.roomId}`}
                             onClick={(e) => e.stopPropagation()}
-                            className="block p-1.5 rounded-sm bg-paper border border-line hover:border-ink text-[10px] font-mono"
+                            className="block p-1.5 rounded-md bg-paper-deep hover:bg-line/60 text-[11px] transition-colors"
                           >
-                            <div className="text-accent font-medium">{ev.startTime}</div>
-                            <div className="truncate text-ink">{ev.title}</div>
+                            <div className="text-accent font-mono text-[10px] font-medium">{ev.startTime}</div>
+                            <div className="truncate text-ink font-medium">{ev.title}</div>
                           </Link>
                         ))
                       )}
@@ -555,9 +558,9 @@ export default function SchedulePage() {
 
           {viewMode === "day" && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-line">
-                <div className="flex items-center gap-2 font-mono text-xs text-ink">
-                  <CalendarIcon className="w-4 h-4 text-accent" strokeWidth={1.5} />
+              <div className="flex items-center justify-between pb-3 border-b border-line">
+                <div className="flex items-center gap-2 text-sm font-medium text-ink">
+                  <CalendarIcon className="w-4 h-4 text-accent" />
                   <span>{formattedSelectedDate}</span>
                 </div>
                 <Button
@@ -567,13 +570,13 @@ export default function SchedulePage() {
                   onClick={() => openScheduleModalForDate(selectedDate)}
                   className="text-xs h-8"
                 >
-                  + {isVietnamese ? "Thêm chuyến ngày này" : "Add on this date"}
+                  + {isVietnamese ? "Thêm lịch ngày này" : "Add on this date"}
                 </Button>
               </div>
 
               {selectedDayEvents.length === 0 ? (
-                <div className="py-12 text-center border border-dashed border-line rounded-sm bg-paper-deep/30 space-y-2">
-                  <p className="text-xs text-ink-soft">
+                <div className="py-12 text-center border border-dashed border-line rounded-xl bg-paper-deep/30 space-y-2">
+                  <p className="text-sm text-ink-soft">
                     {isVietnamese
                       ? `Chưa có lịch họp nào trong ngày ${formattedSelectedDate}.`
                       : `No meetings scheduled for ${formattedSelectedDate}.`}
@@ -584,19 +587,19 @@ export default function SchedulePage() {
                   {selectedDayEvents.map((item) => (
                     <div
                       key={item.id}
-                      className="p-4 rounded-sm border border-line bg-paper-deep/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="p-4 rounded-xl border border-line bg-paper-deep/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="space-y-1">
-                        <div className="flex items-center gap-2 font-mono text-xs">
-                          <span className="text-accent font-medium">
+                        <div className="flex items-center gap-2 text-xs">
+                          <span className="font-mono text-accent font-medium">
                             {item.startTime} – {item.endTime}
                           </span>
-                          <span className="text-ink-soft">· {item.roomId.toUpperCase()}</span>
-                          <Badge variant={item.status === "in_progress" ? "live" : "outline"} className="text-[10px]">
-                            {item.status === "in_progress" ? "Live" : item.duration}
+                          <span className="font-mono text-ink-soft">· {item.roomId}</span>
+                          <Badge variant={item.status === "in_progress" ? "live" : "outline"}>
+                            {item.status === "in_progress" ? (isVietnamese ? "Đang diễn ra" : "Live") : item.duration}
                           </Badge>
                         </div>
-                        <h4 className="font-editorial text-base font-medium text-ink">{item.title}</h4>
+                        <h4 className="text-sm font-semibold text-ink">{item.title}</h4>
                         {item.description && (
                           <p className="text-xs text-ink-soft">{item.description}</p>
                         )}
@@ -609,15 +612,15 @@ export default function SchedulePage() {
                             size="sm"
                             variant="outline"
                             onClick={() => handleCancelScheduled(item.id, item.title)}
-                            className="h-8 text-xs text-danger border-danger/40"
+                            className="h-8 text-xs text-danger border-danger/30 hover:bg-danger/5"
                           >
-                            <XCircle className="w-3.5 h-3.5 mr-1" strokeWidth={1.5} />
+                            <XCircle className="w-3.5 h-3.5 mr-1" />
                             {isVietnamese ? "Hủy lịch" : "Cancel"}
                           </Button>
                         )}
                         <Link href={`/meeting/${item.roomId}`}>
                           <Button type="button" size="sm" variant="accent" className="h-8 text-xs">
-                            {isVietnamese ? "Lên tàu →" : "Board →"}
+                            {isVietnamese ? "Tham gia" : "Join"}
                           </Button>
                         </Link>
                       </div>
@@ -630,30 +633,30 @@ export default function SchedulePage() {
         </div>
 
         <div className="lg:col-span-4 space-y-5">
-          <div className="bg-paper border border-ink rounded-sm shadow-hard p-5 space-y-4">
+          <div className="studio-card rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-line">
               <div>
-                <h3 className="font-editorial text-lg font-medium text-ink">
+                <h3 className="text-base font-semibold text-ink">
                   {selectedDate === todayStr
                     ? isVietnamese
                       ? "Lịch hôm nay"
-                      : "Today's Schedule"
+                      : "Today's schedule"
                     : isVietnamese
                     ? "Lịch ngày chọn"
-                    : "Selected Day"}
+                    : "Selected day"}
                 </h3>
-                <p className="font-mono text-[11px] text-ink-soft">{formattedSelectedDate}</p>
+                <p className="text-xs text-ink-soft mt-0.5">{formattedSelectedDate}</p>
               </div>
-              <Badge variant="accent" className="text-[10px]">
-                {selectedDayEvents.length} {isVietnamese ? "Chuyến" : "Events"}
+              <Badge variant="accent">
+                {selectedDayEvents.length} {isVietnamese ? "cuộc họp" : "events"}
               </Badge>
             </div>
 
             <div className="space-y-3">
               {selectedDayEvents.length === 0 ? (
-                <div className="py-6 text-center space-y-2">
+                <div className="py-6 text-center space-y-2.5">
                   <p className="text-xs text-ink-soft">
-                    {isVietnamese ? "Không có lịch hẹn trong ngày này." : "No scheduled trips on this day."}
+                    {isVietnamese ? "Không có lịch họp trong ngày này." : "No scheduled meetings on this day."}
                   </p>
                   {selectedDate >= todayStr && (
                     <Button
@@ -671,47 +674,43 @@ export default function SchedulePage() {
                 selectedDayEvents.map((item) => (
                   <div
                     key={item.id}
-                    className="p-4 rounded-sm border border-line bg-paper-deep/45 hover:border-ink transition-colors group"
+                    className="p-4 rounded-xl border border-line bg-paper-deep/30 hover:border-ink/20 transition-colors"
                   >
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="font-mono text-xs font-medium text-accent flex items-center gap-1">
-                        <Clock className="w-3 h-3" strokeWidth={1.5} />
+                        <Clock className="w-3.5 h-3.5" />
                         {item.startTime} – {item.endTime}
                       </span>
                       {item.status === "in_progress" ? (
-                        <Badge variant="live" className="text-[10px]">
-                          Live
-                        </Badge>
+                        <Badge variant="live">{isVietnamese ? "Đang diễn ra" : "Live"}</Badge>
                       ) : (
-                        <Badge variant="outline" className="text-[10px]">
-                          {item.duration || "60m"}
-                        </Badge>
+                        <Badge variant="outline">{item.duration || "60 phút"}</Badge>
                       )}
                     </div>
 
-                    <h4 className="font-editorial text-base font-medium text-ink group-hover:text-accent transition-colors leading-snug">
+                    <h4 className="text-sm font-semibold text-ink leading-snug">
                       {item.title}
                     </h4>
 
-                    <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-line font-mono text-[11px] text-ink-soft">
+                    <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-line text-xs text-ink-soft">
                       <span className="flex items-center gap-1">
-                        <Users className="w-3 h-3" strokeWidth={1.5} />
+                        <Users className="w-3.5 h-3.5" />
                         {item.participants.length} {isVietnamese ? "người" : "invited"}
                       </span>
 
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex items-center gap-3">
                         {item.status === "upcoming" && (
                           <button
                             type="button"
                             onClick={() => handleCancelScheduled(item.id, item.title)}
-                            className="text-danger hover:underline cursor-pointer"
+                            className="text-danger hover:underline cursor-pointer font-medium"
                           >
                             {isVietnamese ? "Hủy" : "Cancel"}
                           </button>
                         )}
                         <Link href={`/meeting/${item.roomId}`}>
                           <span className="font-medium text-accent hover:underline">
-                            {isVietnamese ? "Lên tàu →" : "Board →"}
+                            {isVietnamese ? "Tham gia" : "Join"}
                           </span>
                         </Link>
                       </div>
@@ -725,11 +724,11 @@ export default function SchedulePage() {
       </div>
 
       <Dialog open={scheduleDialogOpen} onOpenChange={setScheduleDialogOpen}>
-        <DialogContent className="sm:max-w-[520px] p-6">
+        <DialogContent className="sm:max-w-[500px] p-6">
           <form onSubmit={handleCreateScheduledMeeting}>
             <DialogHeader>
-              <DialogTitle className="font-editorial text-2xl font-medium">
-                {isVietnamese ? "Đặt lịch chuyến họp mới" : "Schedule a Meeting"}
+              <DialogTitle className="text-lg font-semibold">
+                {isVietnamese ? "Đặt lịch cuộc họp mới" : "Schedule a meeting"}
               </DialogTitle>
               <DialogDescription>
                 {isVietnamese
@@ -739,9 +738,9 @@ export default function SchedulePage() {
             </DialogHeader>
 
             <div className="space-y-4 py-4">
-              <div>
-                <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
-                  {isVietnamese ? "Tiêu đề cuộc họp" : "Meeting Title"}
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-ink block">
+                  {isVietnamese ? "Tiêu đề cuộc họp" : "Meeting title"}
                 </label>
                 <Input
                   value={title}
@@ -754,8 +753,8 @@ export default function SchedulePage() {
                 />
               </div>
 
-              <div>
-                <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-ink block">
                   {isVietnamese ? "Nội dung / Ghi chú" : "Description / Agenda"}
                 </label>
                 <textarea
@@ -763,13 +762,13 @@ export default function SchedulePage() {
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder={isVietnamese ? "Ghi chú nhanh chủ đề..." : "Outline topics..."}
                   rows={2}
-                  className="w-full rounded-sm border border-line bg-paper p-3 text-xs text-ink focus:outline-none focus:border-ink"
+                  className="w-full rounded-lg border border-line bg-paper p-3 text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
                 />
               </div>
 
               <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="font-mono text-[10px] uppercase tracking-wider text-ink-soft mb-1 block">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-ink block">
                     {isVietnamese ? "Ngày" : "Date"}
                   </label>
                   <Input
@@ -784,8 +783,8 @@ export default function SchedulePage() {
                     className="text-xs"
                   />
                 </div>
-                <div>
-                  <label className="font-mono text-[10px] uppercase tracking-wider text-ink-soft mb-1 block">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-ink block">
                     {isVietnamese ? "Bắt đầu" : "Start"}
                   </label>
                   <Input
@@ -799,8 +798,8 @@ export default function SchedulePage() {
                     className="text-xs"
                   />
                 </div>
-                <div>
-                  <label className="font-mono text-[10px] uppercase tracking-wider text-ink-soft mb-1 block">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-ink block">
                     {isVietnamese ? "Kết thúc" : "End"}
                   </label>
                   <Input
@@ -819,28 +818,28 @@ export default function SchedulePage() {
               {formError && (
                 <p
                   role="alert"
-                  className="text-xs text-danger bg-danger/10 p-2.5 rounded-sm border border-danger/40"
+                  className="text-xs text-danger bg-danger/10 p-2.5 rounded-lg border border-danger/25"
                 >
                   {formError}
                 </p>
               )}
 
-              <div>
-                <label className="font-mono text-[10px] uppercase tracking-wider text-ink-soft mb-1 block">
-                  {isVietnamese ? "Email người tham gia (cách nhau bởi dấu phẩy)" : "Invite Emails"}
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-ink block">
+                  {isVietnamese ? "Email người tham gia (cách nhau bởi dấu phẩy)" : "Invite emails"}
                 </label>
                 <Input
                   value={participantsInput}
                   onChange={(e) => setParticipantsInput(e.target.value)}
                   placeholder="minh@example.com, lan@example.com"
-                  className="text-xs font-mono"
+                  className="text-xs"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-mono text-[10px] uppercase tracking-wider text-ink-soft mb-1 block">
-                    {isVietnamese ? "Mật khẩu phòng (Tùy chọn)" : "Passcode (Optional)"}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-ink block">
+                    {isVietnamese ? "Mật khẩu phòng (tùy chọn)" : "Passcode (optional)"}
                   </label>
                   <Input
                     type="text"
@@ -850,24 +849,24 @@ export default function SchedulePage() {
                     className="text-xs font-mono"
                   />
                 </div>
-                <div>
-                  <label className="font-mono text-[10px] uppercase tracking-wider text-ink-soft mb-1 block">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-ink block">
                     {isVietnamese ? "Quyền truy cập" : "Visibility"}
                   </label>
                   <select
                     value={visibility}
                     onChange={(e) => setVisibility(e.target.value as "public" | "team" | "private")}
-                    className="h-10 w-full rounded-sm border border-line bg-paper px-3 text-xs text-ink focus:outline-none focus:border-ink"
+                    className="h-9 w-full rounded-lg border border-line bg-paper px-3 text-xs text-ink focus:outline-none focus:border-accent"
                   >
-                    <option value="team">{isVietnamese ? "Thành viên nhóm" : "Group Visible"}</option>
+                    <option value="team">{isVietnamese ? "Thành viên nhóm" : "Group visible"}</option>
                     <option value="private">{isVietnamese ? "Riêng tư" : "Private"}</option>
-                    <option value="public">{isVietnamese ? "Công khai qua liên kết" : "Open Link"}</option>
+                    <option value="public">{isVietnamese ? "Công khai qua liên kết" : "Open link"}</option>
                   </select>
                 </div>
               </div>
             </div>
 
-            <DialogFooter className="gap-2 sm:gap-2">
+            <DialogFooter className="gap-2">
               <Button type="button" variant="outline" onClick={() => setScheduleDialogOpen(false)}>
                 {t.cancel}
               </Button>
@@ -878,7 +877,7 @@ export default function SchedulePage() {
                     : "Saving..."
                   : isVietnamese
                   ? "Lưu lịch họp"
-                  : "Save Schedule"}
+                  : "Save schedule"}
               </Button>
             </DialogFooter>
           </form>

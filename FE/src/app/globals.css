@@ -2,24 +2,49 @@
 
 @layer base {
   :root {
-    --paper: #F4EEE3;
-    --paper-deep: #EAE1D0;
-    --ink: #1F1B16;
-    --ink-soft: #5C5348;
-    --line: #D6CAB6;
-    --accent: #C4502B;
-    --accent-ink: #FFF6EC;
-    --moss: #4F6B4A;
-    --danger: #A3322A;
-    --room: #1C1814;
-    --room-soft: #2A241E;
-    --shadow-ink: #1F1B16;
-    --ticket-live-bg: #F5DDD2;
-    --ticket-live-stub: #EED0C2;
-    --ticket-done-stub: #E2D8C5;
+    /* Pistachio & Clay — Architectural Meeting Studio (Light Mode) */
+    --canvas: #F5F1EB;          /* Warm Oat Milk */
+    --paper: #FCFBF8;           /* Porcelain Chalk */
+    --paper-deep: #EAE2D7;      /* Warm Linen Stone */
+    --ink: #352B27;             /* Warm Espresso */
+    --ink-soft: #756861;        /* Toasted Taupe */
+    --line: #DED4C7;            /* Muted Clay Hairline */
+
+    /* Strict 2-Pigment Editorial Palette (Zero AI Indigo/Purple!) */
+    --accent: #2E6254;          /* Deep Eucalyptus / Pistachio Ink */
+    --accent-hover: #245044;
+    --accent-soft: #DDECE6;     /* Soft Pistachio Tint */
+    --accent-ink: #FFFFFF;
+
+    --coral: #C76D63;           /* Dusty Terracotta Clay Rose (Live / On-Air) */
+    --coral-hover: #B45B51;
+    --coral-soft: #F4E1DF;      /* Soft Blush Clay */
+    --coral-ink: #FFFFFF;
+
+    --moss: #48836C;            /* Botanical Sage Online LED */
+    --cyan: #57786E;            /* Mineral Eucalyptus (Queued / Secondary) */
+    --brass: #B88A3E;           /* Raw Ochre / Brushed Brass Tonearm */
+    --amber: #B88A3E;
+    --sky: #57786E;
+    --danger: #B8544E;          /* Deep Clay Terracotta */
+
+    /* Cohesive Ceramic Meeting Stage (Light in Light Mode) */
+    --stage-bg: #FCFBF8;
+    --stage-panel: #F0EAE0;
+    --stage-border: #DBD0C2;
+    --stage-ink: #352B27;
+    --stage-ink-soft: #756861;
+
+    /* Video Call Room (Warm Espresso Charcoal for comfortable camera viewing) */
+    --room: #1D1917;
+    --room-soft: #28221F;
+    --shadow-ink: rgba(53, 43, 39, 0.08);
+    --ticket-live-bg: #F5E5E2;
+    --ticket-live-stub: #EDD6D2;
+    --ticket-done-stub: #EAE2D7;
 
     /* Semantic aliases */
-    --background: var(--paper);
+    --background: var(--canvas);
     --foreground: var(--ink);
     --card: var(--paper);
     --card-foreground: var(--ink);
@@ -34,54 +59,84 @@
     --border: var(--line);
     --input: var(--line);
     --ring: var(--accent);
-    --radius: 0.125rem;
+    --radius: 0.75rem;
   }
 
+  /* Roasted Espresso & Soft Pistachio (Dark Mode) */
   [data-theme="room"] {
-    --paper: #1C1814;
-    --paper-deep: #26201A;
-    --ink: #F4EEE3;
-    --ink-soft: #B5AA9A;
-    --line: #3C342B;
-    --accent: #D65E36;
-    --accent-ink: #FFF6EC;
-    --moss: #688D61;
-    --danger: #D15349;
-    --room: #14110E;
-    --room-soft: #221D18;
-    --shadow-ink: #090705;
-    --ticket-live-bg: #35211A;
-    --ticket-live-stub: #2C1B15;
-    --ticket-done-stub: #211C17;
+    --canvas: #1B1715;
+    --paper: #25201D;
+    --paper-deep: #302925;
+    --ink: #F1EAE2;
+    --ink-soft: #AA9C93;
+    --line: #3D342F;
+
+    --accent: #73B39F;
+    --accent-hover: #85C3AF;
+    --accent-soft: #21342E;
+    --accent-ink: #131C19;
+
+    --coral: #D9867C;
+    --coral-hover: #E3968D;
+    --coral-soft: #3A2523;
+    --coral-ink: #211312;
+
+    --moss: #73B39F;
+    --cyan: #89AEA3;
+    --brass: #D4AA63;
+    --amber: #D4AA63;
+    --sky: #89AEA3;
+    --danger: #D97A73;
+
+    --stage-bg: #25201D;
+    --stage-panel: #302925;
+    --stage-border: #423832;
+    --stage-ink: #F1EAE2;
+    --stage-ink-soft: #AA9C93;
+
+    --room: #171412;
+    --room-soft: #231E1B;
+    --shadow-ink: rgba(0, 0, 0, 0.38);
+    --ticket-live-bg: #342422;
+    --ticket-live-stub: #3F2B28;
+    --ticket-done-stub: #302925;
   }
 
-  /* Keep always-dark studio panels (Sidebar, SplitFlap, Call Room) high-contrast cream text even in dark theme */
-  [data-theme="room"] .bg-room,
-  [data-theme="room"] .bg-room-soft,
-  [data-theme="room"] .room-surface {
-    --paper: #F4EEE3;
-    --paper-deep: #EAE1D0;
-    --ink: #1F1B16;
-    --ink-soft: #5C5348;
-    --color-paper: #F4EEE3;
-    --color-paper-deep: #EAE1D0;
-    --color-ink: #1F1B16;
-    --color-ink-soft: #5C5348;
+  .room-surface {
+    --paper: #F1EAE2;
+    --paper-deep: #302925;
+    --ink: #352B27;
+    --ink-soft: #AA9C93;
+    --color-paper: #F1EAE2;
+    --color-paper-deep: #302925;
+    --color-ink: #352B27;
+    --color-ink-soft: #AA9C93;
   }
 }
 
 @theme {
+  --color-canvas: var(--canvas);
   --color-paper: var(--paper);
   --color-paper-deep: var(--paper-deep);
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-line: var(--line);
   --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
   --color-accent-ink: var(--accent-ink);
+  --color-cyan: var(--cyan);
+  --color-brass: var(--brass);
+  --color-coral: var(--coral);
+  --color-coral-soft: var(--coral-soft);
+  --color-coral-ink: var(--coral-ink);
+  --color-amber: var(--amber);
+  --color-sky: var(--sky);
   --color-moss: var(--moss);
   --color-danger: var(--danger);
   --color-room: var(--room);
   --color-room-soft: var(--room-soft);
+  --color-stage: var(--stage-bg);
+  --color-stage-panel: var(--stage-panel);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -99,122 +154,215 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --font-serif: var(--font-fraunces), Georgia, Cambria, "Times New Roman", serif;
-  --font-sans: var(--font-be-vietnam), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 body {
-  background-color: var(--paper);
+  background-color: var(--canvas);
   color: var(--ink);
   font-family: var(--font-sans);
-  line-height: 1.6;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Subtle paper grain overlay (~3.5% opacity) using inline SVG feTurbulence */
-.bg-paper-grain {
+/* Warm Oat Milk Canvas (Zero gradients) */
+.studio-canvas {
+  background-color: var(--canvas);
+}
+
+/* Theme-Aware Ceramic Architectural Stage */
+.studio-stage {
+  background-color: var(--stage-bg);
+  border: 1px solid var(--stage-border);
+  color: var(--stage-ink);
+  box-shadow:
+    0 1px 2px rgba(53, 43, 39, 0.04),
+    0 14px 32px -18px rgba(53, 43, 39, 0.14);
+}
+
+[data-theme="room"] .studio-stage {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 18px 40px -16px rgba(0, 0, 0, 0.48);
+}
+
+/* Architectural Floorplan Dot & Hairline Grid */
+.studio-grid-overlay {
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.studio-blueprint-grid {
+  background-image:
+    linear-gradient(to right, rgba(117, 104, 97, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(117, 104, 97, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+[data-theme="room"] .studio-blueprint-grid {
+  background-image:
+    linear-gradient(to right, rgba(241, 234, 226, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(241, 234, 226, 0.05) 1px, transparent 1px);
+}
+
+/* Subtle Architectural Table Surface */
+.room-table-surface {
   background-color: var(--paper);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.038'/%3E%3C/svg%3E");
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(53, 43, 39, 0.02) 100%);
+  border: 1px solid var(--line);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 8px 20px -14px rgba(53, 43, 39, 0.2);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  @keyframes filmGrainDrift {
-    0% { background-position: 0px 0px; }
-    25% { background-position: -18px 12px; }
-    50% { background-position: 14px -22px; }
-    75% { background-position: -10px -14px; }
-    100% { background-position: 0px 0px; }
-  }
-
-  .bg-paper-grain-animated {
-    animation: filmGrainDrift 1.2s steps(8) infinite;
-  }
+[data-theme="room"] .room-table-surface {
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(0, 0, 0, 0.14) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 10px 24px -14px rgba(0, 0, 0, 0.55);
 }
 
-/* Smooth Editorial View Transitions API timing */
-@media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation-duration: 240ms;
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  }
+/* Porcelain Ceramic Card */
+.studio-card {
+  background-color: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow:
+    0 1px 2px rgba(53, 43, 39, 0.04),
+    0 8px 22px -16px rgba(53, 43, 39, 0.12);
 }
 
-/* Editorial Display Heading */
+[data-theme="room"] .studio-card {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 6px 18px rgba(0, 0, 0, 0.34);
+}
+
+.studio-card-hover {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease, border-color 220ms ease;
+}
+
+.studio-card-hover:hover {
+  transform: translateY(-2px);
+  border-color: rgba(46, 98, 84, 0.35);
+  box-shadow:
+    0 4px 10px rgba(53, 43, 39, 0.05),
+    0 16px 30px -16px rgba(46, 98, 84, 0.18);
+}
+
+[data-theme="room"] .studio-card-hover:hover {
+  border-color: rgba(115, 179, 159, 0.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 14px 28px -10px rgba(0, 0, 0, 0.52);
+}
+
+/* Tactile Eucalyptus Primary CTA */
+.studio-btn-primary {
+  background-color: var(--accent);
+  color: var(--accent-ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 2px 0 0 #1E4238,
+    0 4px 10px -4px rgba(46, 98, 84, 0.32);
+}
+
+[data-theme="room"] .studio-btn-primary {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 2px 0 0 #4B8572;
+}
+
+.studio-btn-primary:hover {
+  background-color: var(--accent-hover);
+}
+
+.studio-btn-primary:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 0 #1E4238;
+}
+
+/* Tactile Dusty Clay Rose Live CTA */
+.studio-btn-live {
+  background-color: var(--coral);
+  color: var(--coral-ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 2px 0 0 #9D4C43,
+    0 4px 10px -4px rgba(199, 109, 99, 0.32);
+}
+
+[data-theme="room"] .studio-btn-live {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2px 0 0 #A85B52;
+}
+
+.studio-btn-live:hover {
+  background-color: var(--coral-hover);
+}
+
+.studio-btn-live:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 0 #9D4C43;
+}
+
+/* Organic Soft LED Halos */
+.tally-live {
+  box-shadow: 0 0 0 3px rgba(199, 109, 99, 0.26);
+}
+
+.tally-ready {
+  box-shadow: 0 0 0 3px rgba(72, 131, 108, 0.25);
+}
+
+.tally-cyan {
+  box-shadow: 0 0 0 3px rgba(87, 120, 110, 0.24);
+}
+
+/* Legacy utility fallbacks */
+.bg-paper-grain {
+  background-color: var(--canvas);
+}
+
 .font-editorial {
-  font-family: var(--font-serif);
-  font-variation-settings: "opsz" 72;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.025em;
 }
 
-/* Hard Shadow System (no blur) */
 .shadow-hard {
-  box-shadow: 4px 4px 0 0 var(--shadow-ink);
+  box-shadow: 0 1px 2px rgba(53, 43, 39, 0.04), 0 8px 22px -16px rgba(53, 43, 39, 0.12);
 }
 
 .shadow-hard-sm {
-  box-shadow: 2px 2px 0 0 var(--shadow-ink);
+  box-shadow: 0 1px 3px rgba(53, 43, 39, 0.06);
 }
 
 .shadow-hard-room {
-  box-shadow: 3px 3px 0 0 #090705;
+  box-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.45);
 }
 
-/* Warm frame refinement in dark Warm Room theme */
-[data-theme="room"] .border-ink {
-  border-color: #4D4237;
+.border-ink {
+  border-color: var(--line);
 }
 
-.ticket-body-live {
-  background-color: var(--ticket-live-bg);
-}
-
-.ticket-stub-live {
-  background-color: var(--ticket-live-stub);
-}
-
-.ticket-stub-done {
-  background-color: var(--ticket-done-stub);
-}
-
-.hard-press {
-  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.hard-press:hover:not(:disabled) {
-  transform: translate(2px, 2px);
-  box-shadow: 2px 2px 0 0 var(--shadow-ink);
-}
-
-.hard-press:active:not(:disabled) {
-  transform: translate(4px, 4px);
-  box-shadow: 0 0 0 0 var(--shadow-ink);
-}
-
+.hard-press,
 .hard-press-sm {
-  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 120ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
-.hard-press-sm:hover:not(:disabled) {
-  transform: translate(1px, 1px);
-  box-shadow: 1px 1px 0 0 var(--shadow-ink);
-}
-
-.hard-press-sm:active:not(:disabled) {
-  transform: translate(2px, 2px);
-  box-shadow: 0 0 0 0 var(--shadow-ink);
-}
-
-/* Accessibility Focus Ring */
 .editorial-focus:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-/* Custom Scrollbar (warm parchment) */
+/* Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -225,148 +373,61 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #D6CAB6;
-  border-radius: 0;
+  background: var(--line);
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #5C5348;
+  background: var(--ink-soft);
 }
 
-/* Motion-safe animations */
+/* Audio & Presence Motion */
 @media (prefers-reduced-motion: no-preference) {
-  @keyframes speakerBreathe {
+  @keyframes seatPulse {
     0%, 100% {
-      transform: scale(1);
+      box-shadow: 0 0 0 0 rgba(199, 109, 99, 0.34);
     }
-    50% {
-      transform: scale(1.008);
+    65% {
+      box-shadow: 0 0 0 7px rgba(199, 109, 99, 0);
     }
   }
 
-  @keyframes tileEnter {
-    from {
-      opacity: 0;
-      transform: translateY(14px);
-    }
-    to {
+  @keyframes ledBreathe {
+    0%, 100% {
       opacity: 1;
-      transform: translateY(0);
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.48;
+      transform: scale(0.86);
     }
   }
 
   @keyframes micTick {
     0%, 100% {
-      transform: scaleY(0.28);
+      transform: scaleY(0.35);
     }
     50% {
       transform: scaleY(1);
     }
   }
 
-  @keyframes dotSlow {
-    0%, 80%, 100% {
-      opacity: 0.25;
-    }
-    40% {
-      opacity: 1;
-    }
-  }
-
-  .animate-speaker-breathe {
-    animation: speakerBreathe 2.4s ease-in-out infinite;
-  }
-
-  .animate-tile-enter {
-    animation: tileEnter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .animate-mic-tick {
-    animation: micTick 900ms ease-in-out infinite;
-    transform-origin: bottom;
-  }
-
-  .animate-dot-slow {
-    animation: dotSlow 1.6s ease-in-out infinite;
-  }
-
-  @keyframes ledBreathe {
-    0%, 100% {
-      transform: scale(1);
-      opacity: 0.95;
-    }
-    50% {
-      transform: scale(1.25);
-      opacity: 0.55;
-    }
-  }
-
-  @keyframes ticketWave1 {
-    0%, 100% { transform: scaleY(0.28); }
-    45% { transform: scaleY(0.95); }
-    75% { transform: scaleY(0.45); }
-  }
-
-  @keyframes ticketWave2 {
-    0%, 100% { transform: scaleY(0.65); }
-    35% { transform: scaleY(0.3); }
-    70% { transform: scaleY(1); }
-  }
-
-  @keyframes ticketWave3 {
-    0%, 100% { transform: scaleY(0.4); }
-    50% { transform: scaleY(0.9); }
+  .animate-seat-pulse {
+    animation: seatPulse 2.2s ease-out infinite;
   }
 
   .animate-led-breathe {
-    animation: ledBreathe 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    animation: ledBreathe 1.8s ease-in-out infinite;
   }
 
-  .ticket-wave-active .ticket-wave-bar:nth-child(1) {
-    animation: ticketWave1 920ms ease-in-out infinite;
-  }
-  .ticket-wave-active .ticket-wave-bar:nth-child(2) {
-    animation: ticketWave2 760ms ease-in-out 120ms infinite;
-  }
-  .ticket-wave-active .ticket-wave-bar:nth-child(3) {
-    animation: ticketWave3 840ms ease-in-out 60ms infinite;
-  }
-  .ticket-wave-active .ticket-wave-bar:nth-child(4) {
-    animation: ticketWave2 960ms ease-in-out 220ms infinite;
-  }
-  .ticket-wave-active .ticket-wave-bar:nth-child(5) {
-    animation: ticketWave1 790ms ease-in-out 140ms infinite;
+  .animate-mic-tick {
+    animation: micTick 820ms ease-in-out infinite;
+    transform-origin: bottom;
   }
 }
 
-/* Train ticket notched perforation mask + mask-aware hard shadow */
-.ticket-shadow-wrap {
-  filter: drop-shadow(4px 4px 0 var(--shadow-ink));
-  transition: filter 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.ticket-shadow-wrap:hover {
-  filter: drop-shadow(6px 6px 0 var(--shadow-ink));
-}
-
-.ticket-notched-body {
-  -webkit-mask-image:
-    radial-gradient(circle 9px at 0% 100%, transparent 9px, #000 9.5px),
-    radial-gradient(circle 9px at 100% 100%, transparent 9px, #000 9.5px);
-  mask-image:
-    radial-gradient(circle 9px at 0% 100%, transparent 9px, #000 9.5px),
-    radial-gradient(circle 9px at 100% 100%, transparent 9px, #000 9.5px);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-}
-
-.ticket-notched-stub {
-  -webkit-mask-image:
-    radial-gradient(circle 9px at 0% 0%, transparent 9px, #000 9.5px),
-    radial-gradient(circle 9px at 100% 0%, transparent 9px, #000 9.5px);
-  mask-image:
-    radial-gradient(circle 9px at 0% 0%, transparent 9px, #000 9.5px),
-    radial-gradient(circle 9px at 100% 0%, transparent 9px, #000 9.5px);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
+@media print {
+  .no-print {
+    display: none !important;
+  }
 }

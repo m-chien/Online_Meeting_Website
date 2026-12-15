@@ -301,8 +301,8 @@ const translations: Record<Language, Translations> = {
     enterCodePlaceholder: "Nhập mã phòng (ví dụ: msp-123)",
 
     // Meetings List Page
-    meetingsTitle: "Danh sách cuộc họp",
-    meetingsSubtitle: "Dữ liệu được tải trực tiếp từ cơ sở dữ liệu MongoDB theo thời gian thực.",
+    meetingsTitle: "Cuộc họp",
+    meetingsSubtitle: "Quản lý phòng họp đang diễn ra, lịch hẹn sắp tới và các phiên gần đây.",
     allFilter: "Tất cả",
     liveFilter: "Đang diễn ra",
     upcomingFilter: "Sắp tới",
@@ -319,8 +319,8 @@ const translations: Record<Language, Translations> = {
     actionCopyCode: "Mã phòng",
 
     // Schedule Page
-    schedulePageTitle: "Lên lịch cuộc họp mới",
-    schedulePageSubtitle: "Thiết lập thông tin phòng họp và lưu trực tiếp vào cơ sở dữ liệu MongoDB.",
+    schedulePageTitle: "Lịch họp",
+    schedulePageSubtitle: "Lên lịch cuộc họp sắp tới và gửi lời mời tự động cho thành viên.",
     meetingTopicLabel: "Tiêu đề cuộc họp",
     meetingTopicPlaceholder: "Ví dụ: Họp nhóm học tập / Trao đổi đồ án",
     descriptionLabel: "Mô tả nội dung",
@@ -371,7 +371,7 @@ const translations: Record<Language, Translations> = {
 
     // Modals
     instantModalTitle: "Cuộc họp tức thì",
-    instantModalDesc: "Bắt đầu ngay lập tức một phòng họp với Camera, Micro và Chat STOMP thực tế.",
+    instantModalDesc: "Mở ngay phòng họp video với âm thanh, hình ảnh và trò chuyện trực tiếp.",
     scheduledModalTitle: "Đặt lịch họp mới",
     scheduledModalDesc: "Chọn thời gian và thiết lập quyền truy cập cho cuộc họp tương lai.",
     joinModalTitle: "Tham gia cuộc họp",
@@ -400,8 +400,8 @@ const translations: Record<Language, Translations> = {
     sendInviteBtn: "Gửi lời mời",
 
     // History Page
-    historyTitle: "Lịch sử & Lưu trữ cuộc họp",
-    historySubtitle: "Xem lại hồ sơ tham gia chi tiết, thời lượng cuộc gọi và các phiên họp đã lưu trữ trong MongoDB.",
+    historyTitle: "Lịch sử cuộc họp",
+    historySubtitle: "Xem lại danh sách các phiên họp đã diễn ra, thời lượng và bản ghi hình.",
     totalCallsMonth: "Tổng cuộc gọi tháng này:",
     searchHistoryPlaceholder: "Tìm kiếm theo tiêu đề cuộc họp hoặc chủ trì...",
     thSessionTitle: "Tiêu đề cuộc họp",
@@ -417,8 +417,8 @@ const translations: Record<Language, Translations> = {
     viewSummary: "Chi tiết",
 
     // Recordings Page
-    recordingsTitle: "Bản ghi hình đám mây",
-    recordingsSubtitle: "Truy cập các video phát lại độ phân giải cao, biên bản AI và tải về lưu trữ an toàn.",
+    recordingsTitle: "Bản ghi hình",
+    recordingsSubtitle: "Xem lại, chia sẻ hoặc tải về các video cuộc họp đã lưu trữ.",
     storageUsed: "Dung lượng lưu trữ:",
     searchRecordingsPlaceholder: "Tìm kiếm bản ghi theo tiêu đề hoặc chủ phòng...",
     savedRecordingsCount: "bản ghi đã lưu",
@@ -539,8 +539,8 @@ const translations: Record<Language, Translations> = {
     enterCodePlaceholder: "Enter code (e.g. msp-123)",
 
     // Meetings List Page
-    meetingsTitle: "Meeting Directory",
-    meetingsSubtitle: "Live meeting data retrieved directly from MongoDB in real-time.",
+    meetingsTitle: "Meetings",
+    meetingsSubtitle: "Manage active rooms, upcoming sessions, and recent meetings.",
     allFilter: "All",
     liveFilter: "Live",
     upcomingFilter: "Upcoming",
@@ -557,8 +557,8 @@ const translations: Record<Language, Translations> = {
     actionCopyCode: "Code",
 
     // Schedule Page
-    schedulePageTitle: "Schedule a Meeting",
-    schedulePageSubtitle: "Set up meeting details and save directly into the MongoDB database.",
+    schedulePageTitle: "Schedule",
+    schedulePageSubtitle: "Plan upcoming meetings and send email invitations to participants.",
     meetingTopicLabel: "Meeting Topic",
     meetingTopicPlaceholder: "e.g. Study Group / Project Catchup",
     descriptionLabel: "Agenda / Description",
@@ -609,7 +609,7 @@ const translations: Record<Language, Translations> = {
 
     // Modals
     instantModalTitle: "Instant Meeting",
-    instantModalDesc: "Launch a room right away with real Camera, Mic, and STOMP Chat.",
+    instantModalDesc: "Start a live video room right away with camera, microphone, and chat.",
     scheduledModalTitle: "Schedule Meeting",
     scheduledModalDesc: "Choose time and access rules for an upcoming conference.",
     joinModalTitle: "Join a Meeting",
@@ -638,8 +638,8 @@ const translations: Record<Language, Translations> = {
     sendInviteBtn: "Send Invite",
 
     // History Page
-    historyTitle: "Meeting History & Archives",
-    historySubtitle: "Review detailed participation records, call durations, and past discussion archives in MongoDB.",
+    historyTitle: "Meeting History",
+    historySubtitle: "Review past meetings, call durations, and linked recordings.",
     totalCallsMonth: "Total Calls This Month:",
     searchHistoryPlaceholder: "Search past meetings by title or host...",
     thSessionTitle: "Session Title",
@@ -655,8 +655,8 @@ const translations: Record<Language, Translations> = {
     viewSummary: "Summary",
 
     // Recordings Page
-    recordingsTitle: "Meeting Cloud Recordings",
-    recordingsSubtitle: "Access secure 4K replays, AI audio transcripts, and downloadable video archives.",
+    recordingsTitle: "Recordings",
+    recordingsSubtitle: "Watch, share, or download your saved meeting recordings.",
     storageUsed: "Storage used:",
     searchRecordingsPlaceholder: "Search recordings by title or host...",
     savedRecordingsCount: "Saved Recordings",

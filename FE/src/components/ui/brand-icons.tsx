@@ -1,12 +1,6 @@
-"use client";
-
 import * as React from "react";
-import { cn } from "@/lib/utils";
 
-/**
- * Editorial MeetSpace monogram (paper background, ink camera line-art, single accent lens dot)
- */
-export function MeetSpaceLogo({ className = "w-9 h-9" }: { className?: string }) {
+export function MeetSpaceLogo({ className = "w-8 h-8" }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 40 40"
@@ -15,35 +9,48 @@ export function MeetSpaceLogo({ className = "w-9 h-9" }: { className?: string })
       className={className}
       aria-hidden="true"
     >
-      <rect x="1" y="1" width="38" height="38" rx="3" fill="#F4EEE3" stroke="#1F1B16" strokeWidth="2" />
-      <rect x="8.5" y="13" width="16" height="14" rx="2" stroke="#1F1B16" strokeWidth="1.75" fill="#EAE1D0" />
+      {/* Pistachio Ceramic Architectural Tile */}
+      <rect x="2" y="2" width="36" height="36" rx="11" fill="#DDECE6" stroke="#BBD6CB" strokeWidth="1.2" />
+      {/* Meeting Room / Camera Body */}
+      <rect x="8.5" y="12.5" width="16.5" height="15" rx="4" fill="#2E6254" />
+      {/* Camera Lens Wing */}
       <path
-        d="M25.5 16.5L31.5 13.5V26.5L25.5 23.5V16.5Z"
-        stroke="#1F1B16"
-        strokeWidth="1.75"
-        strokeLinejoin="round"
-        fill="#F4EEE3"
+        d="M25.8 17.4L30.8 14.3C31.5 13.9 32.4 14.4 32.4 15.2V24.8C32.4 25.6 31.5 26.1 30.8 25.7L25.8 22.6V17.4Z"
+        fill="#2E6254"
       />
-      <circle cx="16.5" cy="20" r="3" fill="#C4502B" />
+      {/* Warm Porcelain Architectural Window Accent */}
+      <rect x="11.8" y="16" width="6.2" height="8" rx="2" fill="#FCFBF8" fillOpacity="0.92" />
+      {/* Dusty Clay Live Presence Indicator */}
+      <circle cx="21.3" cy="17.2" r="2" fill="#C76D63" />
     </svg>
   );
 }
 
-/**
- * Monochrome 3-bar audio equalizer for active speakers
- */
 export function VoiceWaveBars({
-  className,
-  barClassName = "bg-accent",
+  className = "h-4",
+  barClassName = "bg-moss",
 }: {
   className?: string;
   barClassName?: string;
 }) {
   return (
-    <span className={cn("inline-flex items-end gap-[2px] h-3.5", className)} aria-hidden="true">
-      <span className={cn("w-[2px] h-full animate-mic-tick", barClassName)} />
-      <span className={cn("w-[2px] h-2.5 animate-mic-tick [animation-delay:140ms]", barClassName)} />
-      <span className={cn("w-[2px] h-3 animate-mic-tick [animation-delay:280ms]", barClassName)} />
-    </span>
+    <div className={`flex items-center gap-[2.5px] ${className}`} aria-hidden="true">
+      <span
+        className={`w-[2.5px] h-2 rounded-full animate-mic-tick ${barClassName}`}
+        style={{ animationDelay: "0ms" }}
+      />
+      <span
+        className={`w-[2.5px] h-3.5 rounded-full animate-mic-tick ${barClassName}`}
+        style={{ animationDelay: "150ms" }}
+      />
+      <span
+        className={`w-[2.5px] h-2.5 rounded-full animate-mic-tick ${barClassName}`}
+        style={{ animationDelay: "300ms" }}
+      />
+      <span
+        className={`w-[2.5px] h-3 rounded-full animate-mic-tick ${barClassName}`}
+        style={{ animationDelay: "450ms" }}
+      />
+    </div>
   );
 }

@@ -300,45 +300,46 @@ export default function ContactsPage() {
   const pendingCount = overview.incomingRequests.length + overview.outgoingRequests.length;
 
   return (
-    <div className="px-4 md:px-8 py-7 max-w-7xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-line">
-        <div>
-          <span className="font-mono text-[11px] uppercase tracking-widest text-ink-soft block mb-1.5">
-            {isVietnamese ? "DANH BẠ HÀNH KHÁCH & BẠN BÈ" : "FRIENDS & DIRECTORY"}
-          </span>
-          <h1 className="font-editorial text-[clamp(2rem,4vw,3.25rem)] font-medium text-ink leading-[1.1] tracking-tight">
-            {t.contactsTitle}
-          </h1>
-          <p className="text-xs sm:text-sm text-ink-soft mt-1">{t.contactsSubtitle}</p>
+    <div className="px-4 md:px-8 py-6 max-w-7xl mx-auto space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-accent-soft text-accent border border-accent/20 flex items-center justify-center shrink-0">
+            <Users className="w-5 h-5" />
+          </div>
+          <div className="space-y-0.5">
+            <h1 className="text-2xl font-extrabold text-ink tracking-tight">
+              {t.contactsTitle}
+            </h1>
+            <p className="text-sm text-ink-soft">{t.contactsSubtitle}</p>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-end">
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-center">
           <Button
             variant="outline"
+            size="sm"
             onClick={() => setAddFriendModalOpen(true)}
-            className="flex items-center gap-1.5 text-xs"
+            className="gap-1.5 h-9 bg-paper"
           >
-            <UserPlus className="w-4 h-4" strokeWidth={1.5} />
-            <span>{isVietnamese ? "Kết bạn theo Email" : "Add Friend"}</span>
+            <UserPlus className="w-4 h-4" />
+            <span>{isVietnamese ? "Kết bạn theo email" : "Add friend"}</span>
           </Button>
           <Button
             variant="accent"
+            size="sm"
             onClick={() => handleOpenGmailInviteFor()}
-            className="flex items-center gap-1.5 text-xs"
+            className="gap-1.5 h-9 px-4"
           >
-            <Mail className="w-4 h-4" strokeWidth={1.5} />
-            <span>{isVietnamese ? "Mời họp qua Gmail" : "Invite via Email"}</span>
+            <Mail className="w-4 h-4" />
+            <span>{isVietnamese ? "Mời họp qua Gmail" : "Invite via email"}</span>
           </Button>
         </div>
       </div>
 
       {/* Search + Navigation Tabs */}
-      <div className="bg-paper border border-ink rounded-sm shadow-hard-sm p-3.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+      <div className="studio-card rounded-2xl p-3.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
-          <Search
-            className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2"
-            strokeWidth={1.5}
-          />
+          <Search className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -347,28 +348,28 @@ export default function ContactsPage() {
                 ? "Tìm tên hoặc email thành viên..."
                 : "Search by name or email..."
             }
-            className="pl-9 bg-paper-deep/45 text-xs h-9"
+            className="pl-9 h-9"
           />
         </div>
 
-        <div className="bg-paper-deep border border-line flex p-1 rounded-sm self-start md:self-auto overflow-x-auto">
+        <div className="bg-paper-deep border border-line flex p-1 rounded-lg self-start md:self-auto overflow-x-auto">
           {[
             {
               id: "friends" as const,
               label: isVietnamese
-                ? `Bạn bè của tôi (${overview.friends.length})`
-                : `My Friends (${overview.friends.length})`,
+                ? `Bạn bè (${overview.friends.length})`
+                : `Friends (${overview.friends.length})`,
             },
             {
               id: "requests" as const,
               label: isVietnamese
-                ? `Lời mời kết bạn (${pendingCount})`
-                : `Friend Requests (${pendingCount})`,
+                ? `Lời mời (${pendingCount})`
+                : `Requests (${pendingCount})`,
             },
             {
               id: "discover" as const,
               label: isVietnamese
-                ? `Tìm người dùng (${directory.length})`
+                ? `Khám phá (${directory.length})`
                 : `Discover (${directory.length})`,
             },
           ].map((item) => (
@@ -376,9 +377,9 @@ export default function ContactsPage() {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-sm transition-colors cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                 tab === item.id
-                  ? "bg-accent text-accent-ink border border-ink"
+                  ? "bg-paper text-ink shadow-xs"
                   : "text-ink-soft hover:text-ink"
               }`}
             >
@@ -392,98 +393,97 @@ export default function ContactsPage() {
       {tab === "friends" && (
         <>
           {loading ? (
-            <div className="py-12 text-center font-mono text-xs text-ink-soft">
+            <div className="py-12 text-center text-sm text-ink-soft">
               {isVietnamese ? "Đang tải danh sách bạn bè..." : "Loading friends..."}
             </div>
           ) : filteredFriends.length === 0 ? (
-            <div className="bg-paper border border-ink rounded-sm shadow-hard p-10 text-center space-y-4">
-              <div className="w-12 h-12 rounded-sm bg-paper-deep border border-line mx-auto flex items-center justify-center text-accent">
-                <Users className="w-6 h-6" strokeWidth={1.5} />
+            <div className="bg-paper border border-line rounded-xl py-16 px-6 text-center space-y-4">
+              <div className="w-12 h-12 rounded-xl bg-paper-deep mx-auto flex items-center justify-center text-ink-soft">
+                <Users className="w-5 h-5" />
               </div>
               <div className="space-y-1 max-w-md mx-auto">
-                <h3 className="font-editorial text-xl font-medium text-ink">
+                <h3 className="text-base font-semibold text-ink">
                   {isVietnamese ? "Bạn chưa có bạn bè nào" : "No friends yet"}
                 </h3>
-                <p className="text-xs text-ink-soft leading-relaxed">
+                <p className="text-sm text-ink-soft leading-relaxed">
                   {isVietnamese
-                    ? "Chuyển sang mục \"Tìm người dùng\" hoặc bấm \"Kết bạn theo Email\" để gửi lời mời kết bạn và gọi họp nhanh chỉ với 1 chạm."
-                    : "Switch to Discover or click Add Friend to send a friend request."}
+                    ? "Chuyển sang mục Khám phá hoặc bấm Kết bạn theo email để kết nối và gọi họp nhanh."
+                    : "Switch to Discover or click Add friend to connect and start instant calls."}
                 </p>
               </div>
-              <div className="flex items-center justify-center gap-3 pt-1">
-                <Button variant="accent" size="sm" onClick={() => setTab("discover")} className="text-xs">
+              <div className="flex items-center justify-center gap-2.5 pt-1">
+                <Button variant="accent" size="sm" onClick={() => setTab("discover")}>
                   {isVietnamese ? "Tìm người dùng" : "Discover people"}
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => setAddFriendModalOpen(true)}
-                  className="text-xs"
                 >
-                  {isVietnamese ? "Kết bạn theo Email" : "Add by Email"}
+                  {isVietnamese ? "Kết bạn theo email" : "Add by email"}
                 </Button>
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {filteredFriends.map((rel) => {
                 const peer = rel.user;
                 const isBusy = busyId === peer.id || busyId === rel.friendshipId;
                 return (
                   <div
                     key={rel.friendshipId || peer.id}
-                    className="bg-paper border border-ink rounded-sm shadow-hard p-5 flex flex-col justify-between group"
+                    className="studio-card studio-card-hover rounded-2xl p-5 flex flex-col justify-between"
                   >
                     <div>
                       <div className="flex items-start justify-between">
                         <div className="relative">
-                          <Avatar className="w-12 h-12 border border-ink">
+                          <Avatar className="w-11 h-11 border border-line">
                             {peer.avatarUrl ? <AvatarImage src={peer.avatarUrl} alt={peer.fullName} /> : null}
-                            <AvatarFallback className="bg-paper-deep text-ink font-mono text-sm font-medium">
+                            <AvatarFallback className="bg-paper-deep text-ink text-xs font-semibold">
                               {getInitials(peer.fullName)}
                             </AvatarFallback>
                           </Avatar>
                           <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-paper bg-moss" />
                         </div>
 
-                        <Badge variant="success" className="text-[10px]">
+                        <Badge variant="success">
                           {isVietnamese ? "Bạn bè" : "Friend"}
                         </Badge>
                       </div>
 
-                      <div className="mt-4">
-                        <h3 className="font-editorial text-lg font-medium text-ink group-hover:text-accent transition-colors truncate">
+                      <div className="mt-3.5">
+                        <h3 className="text-sm font-semibold text-ink truncate">
                           {peer.fullName}
                         </h3>
                         <p className="text-xs text-ink-soft truncate mt-0.5">
                           {peer.bio || peer.accountRole || (isVietnamese ? "Thành viên" : "Member")}
                         </p>
 
-                        <div className="flex items-center gap-1.5 mt-2.5 text-[11px] text-ink-soft font-mono truncate">
-                          <Mail className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.5} />
+                        <div className="flex items-center gap-1.5 mt-2.5 text-xs text-ink-soft truncate">
+                          <Mail className="w-3.5 h-3.5 shrink-0" />
                           <span className="truncate">{peer.email}</span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="mt-5 pt-3.5 border-t border-line flex items-center justify-between gap-2">
+                    <div className="mt-4 pt-3.5 border-t border-line flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => handleOpenGmailInviteFor(peer.email)}
-                          title={isVietnamese ? "Mời họp qua Gmail" : "Invite to meeting via Gmail"}
-                          className="p-2 rounded-sm border border-line bg-paper-deep/45 hover:border-ink text-ink-soft hover:text-accent transition-colors cursor-pointer"
+                          title={isVietnamese ? "Mời họp qua Gmail" : "Invite via Gmail"}
+                          className="p-2 rounded-lg border border-line hover:bg-paper-deep text-ink-soft hover:text-accent transition-colors cursor-pointer"
                         >
-                          <Mail className="w-3.5 h-3.5" strokeWidth={1.5} />
+                          <Mail className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleRemoveOrDecline(rel, "unfriend")}
                           title={isVietnamese ? "Hủy kết bạn" : "Unfriend"}
-                          className="p-2 rounded-sm border border-line bg-paper-deep/45 hover:border-danger text-ink-soft hover:text-danger transition-colors cursor-pointer"
+                          className="p-2 rounded-lg border border-line hover:border-danger/40 hover:bg-danger/5 text-ink-soft hover:text-danger transition-colors cursor-pointer"
                         >
-                          <UserMinus className="w-3.5 h-3.5" strokeWidth={1.5} />
+                          <UserMinus className="w-3.5 h-3.5" />
                         </button>
                       </div>
 
@@ -492,9 +492,9 @@ export default function ContactsPage() {
                         variant="accent"
                         disabled={isBusy}
                         onClick={() => handleStartCallWith(rel)}
-                        className="text-xs h-8 px-3 flex items-center gap-1.5"
+                        className="text-xs h-8 px-3 gap-1.5"
                       >
-                        <Video className="w-3.5 h-3.5" strokeWidth={1.5} />
+                        <Video className="w-3.5 h-3.5" />
                         <span>{t.callAction}</span>
                       </Button>
                     </div>
@@ -506,22 +506,20 @@ export default function ContactsPage() {
         </>
       )}
 
-      {/* TAB 2: FRIEND REQUESTS (INCOMING & OUTGOING) */}
+      {/* TAB 2: FRIEND REQUESTS */}
       {tab === "requests" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Incoming */}
-          <div className="bg-paper border border-ink rounded-sm shadow-hard p-5 space-y-4">
+          <div className="studio-card rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-line">
-              <h2 className="font-editorial text-xl font-medium text-ink">
-                {isVietnamese ? "Lời mời đã nhận" : "Incoming Requests"}
+              <h2 className="text-base font-semibold text-ink">
+                {isVietnamese ? "Lời mời đã nhận" : "Incoming requests"}
               </h2>
-              <Badge variant="accent" className="text-[10px]">
-                {overview.incomingRequests.length}
-              </Badge>
+              <Badge variant="accent">{overview.incomingRequests.length}</Badge>
             </div>
 
             {overview.incomingRequests.length === 0 ? (
-              <p className="text-xs text-ink-soft py-6 text-center">
+              <p className="text-xs text-ink-soft py-8 text-center">
                 {isVietnamese ? "Không có lời mời kết bạn nào đang chờ." : "No pending incoming requests."}
               </p>
             ) : (
@@ -531,18 +529,18 @@ export default function ContactsPage() {
                   return (
                     <div
                       key={rel.friendshipId}
-                      className="p-3.5 rounded-sm border border-line bg-paper-deep/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="p-3.5 rounded-xl border border-line bg-paper-deep/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <Avatar className="w-10 h-10 border border-ink shrink-0">
+                        <Avatar className="w-10 h-10 border border-line shrink-0">
                           {rel.user.avatarUrl ? <AvatarImage src={rel.user.avatarUrl} alt={rel.user.fullName} /> : null}
-                          <AvatarFallback className="bg-paper text-ink font-mono text-xs">
+                          <AvatarFallback className="bg-paper text-ink text-xs font-medium">
                             {getInitials(rel.user.fullName)}
                           </AvatarFallback>
                         </Avatar>
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-ink truncate">{rel.user.fullName}</p>
-                          <p className="font-mono text-[11px] text-ink-soft truncate">{rel.user.email}</p>
+                          <p className="text-xs text-ink-soft truncate">{rel.user.email}</p>
                         </div>
                       </div>
 
@@ -554,7 +552,7 @@ export default function ContactsPage() {
                           onClick={() => handleAcceptRequest(rel)}
                           className="h-8 text-xs gap-1"
                         >
-                          <Check className="w-3.5 h-3.5" strokeWidth={1.5} />
+                          <Check className="w-3.5 h-3.5" />
                           <span>{isVietnamese ? "Chấp nhận" : "Accept"}</span>
                         </Button>
                         <Button
@@ -562,9 +560,9 @@ export default function ContactsPage() {
                           variant="outline"
                           disabled={isBusy}
                           onClick={() => handleRemoveOrDecline(rel, "decline")}
-                          className="h-8 text-xs text-danger border-danger/40 gap-1"
+                          className="h-8 text-xs text-danger border-danger/30 hover:bg-danger/5 gap-1"
                         >
-                          <X className="w-3.5 h-3.5" strokeWidth={1.5} />
+                          <X className="w-3.5 h-3.5" />
                           <span>{isVietnamese ? "Từ chối" : "Decline"}</span>
                         </Button>
                       </div>
@@ -576,18 +574,16 @@ export default function ContactsPage() {
           </div>
 
           {/* Outgoing */}
-          <div className="bg-paper border border-ink rounded-sm shadow-hard p-5 space-y-4">
+          <div className="studio-card rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-line">
-              <h2 className="font-editorial text-xl font-medium text-ink">
-                {isVietnamese ? "Lời mời đã gửi" : "Sent Requests"}
+              <h2 className="text-base font-semibold text-ink">
+                {isVietnamese ? "Lời mời đã gửi" : "Sent requests"}
               </h2>
-              <Badge variant="outline" className="text-[10px]">
-                {overview.outgoingRequests.length}
-              </Badge>
+              <Badge variant="outline">{overview.outgoingRequests.length}</Badge>
             </div>
 
             {overview.outgoingRequests.length === 0 ? (
-              <p className="text-xs text-ink-soft py-6 text-center">
+              <p className="text-xs text-ink-soft py-8 text-center">
                 {isVietnamese ? "Bạn chưa gửi lời mời kết bạn nào." : "No outgoing friend requests."}
               </p>
             ) : (
@@ -597,24 +593,24 @@ export default function ContactsPage() {
                   return (
                     <div
                       key={rel.friendshipId}
-                      className="p-3.5 rounded-sm border border-line bg-paper-deep/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="p-3.5 rounded-xl border border-line bg-paper-deep/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <Avatar className="w-10 h-10 border border-ink shrink-0">
+                        <Avatar className="w-10 h-10 border border-line shrink-0">
                           {rel.user.avatarUrl ? <AvatarImage src={rel.user.avatarUrl} alt={rel.user.fullName} /> : null}
-                          <AvatarFallback className="bg-paper text-ink font-mono text-xs">
+                          <AvatarFallback className="bg-paper text-ink text-xs font-medium">
                             {getInitials(rel.user.fullName)}
                           </AvatarFallback>
                         </Avatar>
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-ink truncate">{rel.user.fullName}</p>
-                          <p className="font-mono text-[11px] text-ink-soft truncate">{rel.user.email}</p>
+                          <p className="text-xs text-ink-soft truncate">{rel.user.email}</p>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-mono text-[10px] uppercase tracking-wider text-ink-soft flex items-center gap-1 px-2">
-                          <Clock className="w-3 h-3" strokeWidth={1.5} />
+                        <span className="text-xs text-ink-soft flex items-center gap-1 px-2">
+                          <Clock className="w-3.5 h-3.5" />
                           {isVietnamese ? "Đang chờ" : "Pending"}
                         </span>
                         <Button
@@ -622,7 +618,7 @@ export default function ContactsPage() {
                           variant="outline"
                           disabled={isBusy}
                           onClick={() => handleRemoveOrDecline(rel, "cancel")}
-                          className="h-8 text-xs text-danger border-danger/40"
+                          className="h-8 text-xs text-danger border-danger/30 hover:bg-danger/5"
                         >
                           {isVietnamese ? "Thu hồi" : "Cancel"}
                         </Button>
@@ -636,9 +632,9 @@ export default function ContactsPage() {
         </div>
       )}
 
-      {/* TAB 3: DISCOVER ALL USERS */}
+      {/* TAB 3: DISCOVER */}
       {tab === "discover" && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {directory.map((rel) => {
             const peer = rel.user;
             const isBusy = busyId === peer.id || (rel.friendshipId ? busyId === rel.friendshipId : false);
@@ -646,13 +642,13 @@ export default function ContactsPage() {
             return (
               <div
                 key={peer.id}
-                className="bg-paper border border-ink rounded-sm shadow-hard p-5 flex flex-col justify-between group"
+                className="studio-card studio-card-hover rounded-2xl p-5 flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-start justify-between">
-                    <Avatar className="w-12 h-12 border border-ink">
+                    <Avatar className="w-11 h-11 border border-line">
                       {peer.avatarUrl ? <AvatarImage src={peer.avatarUrl} alt={peer.fullName} /> : null}
-                      <AvatarFallback className="bg-paper-deep text-ink font-mono text-sm font-medium">
+                      <AvatarFallback className="bg-paper-deep text-ink text-xs font-semibold">
                         {getInitials(peer.fullName)}
                       </AvatarFallback>
                     </Avatar>
@@ -665,7 +661,6 @@ export default function ContactsPage() {
                           ? "secondary"
                           : "warning"
                       }
-                      className="text-[10px]"
                     >
                       {rel.relationStatus === "ACCEPTED"
                         ? isVietnamese
@@ -683,25 +678,25 @@ export default function ContactsPage() {
                     </Badge>
                   </div>
 
-                  <div className="mt-4">
-                    <h3 className="font-editorial text-lg font-medium text-ink group-hover:text-accent transition-colors truncate">
+                  <div className="mt-3.5">
+                    <h3 className="text-sm font-semibold text-ink truncate">
                       {peer.fullName}
                     </h3>
-                    <div className="flex items-center gap-1.5 mt-2 text-[11px] text-ink-soft font-mono truncate">
-                      <Mail className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.5} />
+                    <div className="flex items-center gap-1.5 mt-1.5 text-xs text-ink-soft truncate">
+                      <Mail className="w-3.5 h-3.5 shrink-0" />
                       <span className="truncate">{peer.email}</span>
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-5 pt-3.5 border-t border-line flex items-center justify-between gap-2">
+                <div className="mt-4 pt-3.5 border-t border-line flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => handleOpenGmailInviteFor(peer.email)}
                     title={isVietnamese ? "Mời họp qua Gmail" : "Invite via Gmail"}
-                    className="p-2 rounded-sm border border-line bg-paper-deep/45 hover:border-ink text-ink-soft hover:text-accent transition-colors cursor-pointer"
+                    className="p-2 rounded-lg border border-line hover:bg-paper-deep text-ink-soft hover:text-accent transition-colors cursor-pointer"
                   >
-                    <Mail className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <Mail className="w-3.5 h-3.5" />
                   </button>
 
                   {rel.relationStatus === "NONE" && (
@@ -712,8 +707,8 @@ export default function ContactsPage() {
                       onClick={() => handleSendFriendRequest({ targetUserId: peer.id })}
                       className="text-xs h-8 px-3 gap-1.5"
                     >
-                      <UserPlus className="w-3.5 h-3.5" strokeWidth={1.5} />
-                      <span>{isVietnamese ? "Kết bạn" : "Add Friend"}</span>
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>{isVietnamese ? "Kết bạn" : "Add friend"}</span>
                     </Button>
                   )}
 
@@ -723,7 +718,7 @@ export default function ContactsPage() {
                       variant="outline"
                       disabled={isBusy}
                       onClick={() => handleRemoveOrDecline(rel, "cancel")}
-                      className="text-xs h-8 px-3 text-danger border-danger/40"
+                      className="text-xs h-8 px-3 text-danger border-danger/30 hover:bg-danger/5"
                     >
                       {isVietnamese ? "Hủy lời mời" : "Cancel"}
                     </Button>
@@ -737,7 +732,7 @@ export default function ContactsPage() {
                       onClick={() => handleAcceptRequest(rel)}
                       className="text-xs h-8 px-3 gap-1"
                     >
-                      <Check className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <Check className="w-3.5 h-3.5" />
                       <span>{isVietnamese ? "Chấp nhận" : "Accept"}</span>
                     </Button>
                   )}
@@ -750,7 +745,7 @@ export default function ContactsPage() {
                       onClick={() => handleStartCallWith(rel)}
                       className="text-xs h-8 px-3 gap-1.5"
                     >
-                      <Video className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <Video className="w-3.5 h-3.5" />
                       <span>{t.callAction}</span>
                     </Button>
                   )}
@@ -766,8 +761,8 @@ export default function ContactsPage() {
         <DialogContent className="sm:max-w-[420px] p-6">
           <form onSubmit={handleSubmitAddByEmail}>
             <DialogHeader>
-              <DialogTitle className="font-editorial text-2xl font-medium">
-                {isVietnamese ? "Gửi lời mời kết bạn" : "Add Friend by Email"}
+              <DialogTitle className="text-lg font-semibold">
+                {isVietnamese ? "Gửi lời mời kết bạn" : "Add friend by email"}
               </DialogTitle>
               <DialogDescription>
                 {isVietnamese
@@ -776,8 +771,8 @@ export default function ContactsPage() {
               </DialogDescription>
             </DialogHeader>
 
-            <div className="py-4">
-              <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
+            <div className="py-4 space-y-1.5">
+              <label className="text-xs font-medium text-ink block">
                 {t.workEmailLabel}
               </label>
               <Input
@@ -786,16 +781,16 @@ export default function ContactsPage() {
                 value={friendEmailInput}
                 onChange={(e) => setFriendEmailInput(e.target.value)}
                 placeholder="banbe@gmail.com"
-                className="text-xs h-10"
+                className="h-10"
               />
             </div>
 
-            <DialogFooter className="gap-2 sm:gap-2">
+            <DialogFooter className="gap-2">
               <Button type="button" variant="outline" onClick={() => setAddFriendModalOpen(false)}>
                 {t.cancel}
               </Button>
               <Button type="submit" variant="accent" disabled={addingByEmail} className="gap-1.5">
-                <Send className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <Send className="w-3.5 h-3.5" />
                 <span>
                   {addingByEmail
                     ? isVietnamese
@@ -803,7 +798,7 @@ export default function ContactsPage() {
                       : "Sending..."
                     : isVietnamese
                     ? "Gửi lời mời"
-                    : "Send Request"}
+                    : "Send request"}
                 </span>
               </Button>
             </DialogFooter>
@@ -816,15 +811,15 @@ export default function ContactsPage() {
         <DialogContent className="sm:max-w-[420px] p-6">
           <form onSubmit={handleSendInvite}>
             <DialogHeader>
-              <DialogTitle className="font-editorial text-2xl font-medium">
+              <DialogTitle className="text-lg font-semibold">
                 {isVietnamese ? "Mời tham gia họp qua Gmail" : t.inviteModalTitle}
               </DialogTitle>
               <DialogDescription>{t.inviteModalDesc}</DialogDescription>
             </DialogHeader>
 
             <div className="py-4 space-y-3">
-              <div>
-                <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-ink block">
                   {t.workEmailLabel}
                 </label>
                 <Input
@@ -833,19 +828,19 @@ export default function ContactsPage() {
                   onChange={(e) => setInviteEmail(e.target.value)}
                   placeholder="dongdoi@gmail.com"
                   required
-                  className="text-xs h-10"
+                  className="h-10"
                 />
               </div>
 
               {meetings.length > 0 && (
-                <div>
-                  <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
-                    {isVietnamese ? "Chọn phòng họp để mời" : "Select Meeting Room"}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-ink block">
+                    {isVietnamese ? "Chọn phòng họp để mời" : "Select meeting room"}
                   </label>
                   <select
                     value={selectedMeetingId}
                     onChange={(e) => setSelectedMeetingId(e.target.value)}
-                    className="w-full h-10 rounded-sm border border-line bg-paper px-3 text-xs text-ink focus:outline-none focus:border-ink"
+                    className="w-full h-10 rounded-lg border border-line bg-paper px-3 text-xs text-ink focus:outline-none focus:border-accent"
                   >
                     {meetings.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -857,14 +852,14 @@ export default function ContactsPage() {
               )}
 
               {invitedSuccess && (
-                <div className="p-3 rounded-sm bg-moss/10 border border-moss/40 text-moss text-xs font-medium flex items-center gap-2">
-                  <Check className="w-4 h-4" strokeWidth={1.5} />
+                <div className="p-3 rounded-lg bg-moss/10 border border-moss/25 text-moss text-xs font-medium flex items-center gap-2">
+                  <Check className="w-4 h-4" />
                   <span>{t.inviteSentSuccess}</span>
                 </div>
               )}
             </div>
 
-            <DialogFooter className="gap-2 sm:gap-2">
+            <DialogFooter className="gap-2">
               <Button type="button" variant="outline" onClick={() => setInviteModalOpen(false)}>
                 {t.cancel}
               </Button>

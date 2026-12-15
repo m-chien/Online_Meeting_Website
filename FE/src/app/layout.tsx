@@ -1,21 +1,14 @@
 import type { Metadata } from "next";
-import { Fraunces, Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
 import { LanguageProvider } from "@/lib/i18n";
 import { ThemeProvider } from "@/lib/theme";
 
-const fraunces = Fraunces({
-  variable: "--font-fraunces",
+const plusJakartaSans = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
   subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
-});
-
-const beVietnamPro = Be_Vietnam_Pro({
-  variable: "--font-be-vietnam",
-  subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500", "600", "700"],
 });
 
 const jetbrainsMono = JetBrains_Mono({
@@ -29,10 +22,10 @@ const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").re
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "MeetSpace — Phòng họp trực tuyến",
+    default: "MeetSpace — Họp trực tuyến",
     template: "%s · MeetSpace",
   },
-  description: "Phòng họp trực tuyến ấm áp, tĩnh lặng và tập trung vào cuộc trò chuyện.",
+  description: "Nền tảng họp trực tuyến HD rõ nét, đặt lịch họp, trò chuyện thời gian thực và lưu trữ bản ghi.",
   alternates: {
     canonical: "/",
   },
@@ -41,13 +34,13 @@ export const metadata: Metadata = {
     locale: "vi_VN",
     url: "/",
     siteName: "MeetSpace",
-    title: "MeetSpace — Phòng họp trực tuyến",
-    description: "Phòng họp trực tuyến ấm áp, gọn gàng, vào phòng là nói chuyện ngay.",
+    title: "MeetSpace — Họp trực tuyến",
+    description: "Họp trực tuyến nhanh, rõ nét, vào phòng ngay trên trình duyệt.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "MeetSpace — Phòng họp trực tuyến",
-    description: "Phòng họp trực tuyến ấm áp, gọn gàng, vào phòng là nói chuyện ngay.",
+    title: "MeetSpace — Họp trực tuyến",
+    description: "Họp trực tuyến nhanh, rõ nét, vào phòng ngay trên trình duyệt.",
   },
 };
 
@@ -60,7 +53,7 @@ export default function RootLayout({
     <html
       lang="vi"
       suppressHydrationWarning
-      className={`${fraunces.variable} ${beVietnamPro.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <head>
         <script
@@ -69,7 +62,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-full flex flex-col bg-paper bg-paper-grain text-ink selection:bg-accent/20 selection:text-ink">
+      <body className="min-h-full flex flex-col bg-canvas text-ink selection:bg-accent/15 selection:text-ink">
         <ThemeProvider>
           <LanguageProvider>
             {children}
@@ -79,13 +72,13 @@ export default function RootLayout({
                 unstyled: true,
                 classNames: {
                   toast:
-                    "flex items-center gap-3 w-full max-w-sm bg-paper text-ink border border-ink rounded-sm shadow-hard px-4 py-3 text-xs",
-                  title: "font-mono text-[11px] uppercase tracking-wider font-medium text-ink",
+                    "flex items-center gap-3 w-full max-w-sm bg-paper text-ink border border-line rounded-xl shadow-lg px-4 py-3 text-sm",
+                  title: "text-sm font-medium text-ink",
                   description: "text-xs text-ink-soft mt-0.5",
                   actionButton:
-                    "px-2.5 py-1 rounded-sm bg-accent text-accent-ink border border-ink font-mono text-[11px]",
+                    "px-2.5 py-1 rounded-lg bg-accent text-accent-ink text-xs font-medium",
                   cancelButton:
-                    "px-2.5 py-1 rounded-sm bg-paper-deep text-ink border border-line font-mono text-[11px]",
+                    "px-2.5 py-1 rounded-lg bg-paper-deep text-ink border border-line text-xs",
                 },
               }}
             />

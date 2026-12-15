@@ -9,40 +9,34 @@ export const metadata: Metadata = {
 
 export default function ContactPage() {
   return (
-    <div className="min-h-screen bg-paper bg-paper-grain text-ink px-6 py-10">
+    <div className="min-h-screen bg-canvas text-ink px-6 py-10">
       <div className="max-w-3xl mx-auto space-y-8">
         <header className="pb-4 border-b border-line flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-xs text-ink-soft hover:text-ink transition-colors"
+            className="inline-flex items-center gap-2 text-xs font-medium text-ink-soft hover:text-ink transition-colors"
           >
-            <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
+            <ArrowLeft className="w-4 h-4" />
             <span>Về trang chủ</span>
           </Link>
-          <span className="font-mono text-[11px] uppercase tracking-wider text-ink-soft">
-            LIÊN HỆ · BẢN MẪU
-          </span>
+          <span className="text-xs text-ink-soft">Liên hệ</span>
         </header>
 
         <section className="space-y-5">
-          <div className="p-3 bg-paper-deep border border-line rounded-sm text-xs text-ink-soft">
-            <strong className="text-ink">Ghi chú:</strong> Vui lòng thay địa chỉ email và kênh phản hồi bằng thông tin chính thức của bạn.
-          </div>
-
-          <h1 className="font-editorial text-4xl font-medium text-ink">
+          <h1 className="text-3xl font-bold tracking-tight text-ink">
             Liên hệ & hỗ trợ
           </h1>
           <p className="text-sm text-ink-soft leading-relaxed">
             Nếu bạn gặp lỗi kết nối camera/micro hoặc muốn góp ý trải nghiệm phòng họp, hãy gửi thông tin cho chúng tôi.
           </p>
 
-          <div className="bg-paper border border-ink rounded-sm shadow-hard p-6 space-y-3">
-            <div className="flex items-center gap-2.5 text-sm font-medium text-ink">
-              <Mail className="w-4 h-4 text-accent" strokeWidth={1.5} />
+          <div className="bg-paper border border-line rounded-xl p-6 space-y-2.5">
+            <div className="flex items-center gap-2.5 text-sm font-semibold text-ink">
+              <Mail className="w-4 h-4 text-accent" />
               <span>support@meetspace.example</span>
             </div>
-            <p className="font-mono text-[11px] uppercase tracking-wider text-ink-soft">
-              THỜI GIAN PHẢN HỒI MẪU: THỨ 2 – THỨ 6 · 09:00 – 18:00 (GMT+7)
+            <p className="text-xs text-ink-soft">
+              Thời gian phản hồi: Thứ 2 – Thứ 6, 09:00 – 18:00 (GMT+7)
             </p>
           </div>
         </section>

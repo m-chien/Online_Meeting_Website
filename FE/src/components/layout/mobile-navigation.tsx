@@ -18,6 +18,7 @@ import {
 import { cn, getInitials } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { MeetSpaceLogo } from "@/components/ui/brand-icons";
+import { Button } from "@/components/ui/button";
 import { authApi } from "@/lib/api";
 import { CreateMeetingDialog } from "@/components/shared/create-meeting-dialog";
 import { JoinMeetingDialog } from "@/components/shared/join-meeting-dialog";
@@ -67,81 +68,87 @@ export function MobileNavigation({ isOpen, onClose }: MobileNavigationProps) {
     { name: t.navSettings, href: "/settings", icon: Settings },
   ];
 
+  const bottomTabs = navLinks.slice(0, 4);
+
   return (
     <>
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 bg-ink/60 md:hidden"
+          className="fixed inset-0 z-50 bg-[#1B1715]/45 backdrop-blur-[2px] md:hidden"
           onClick={onClose}
         >
           <div
-            className="fixed inset-y-0 left-0 w-72 bg-room text-paper p-5 flex flex-col justify-between border-r border-room-soft"
+            className="fixed inset-y-0 left-0 w-72 bg-paper text-ink p-4 flex flex-col justify-between border-r border-line shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div>
-              <div className="flex items-center justify-between pb-4 border-b border-paper/15">
+              <div className="flex items-center justify-between pb-4 border-b border-line">
                 <div className="flex items-center gap-2.5">
                   <MeetSpaceLogo className="w-8 h-8" />
-                  <span className="font-editorial text-lg font-semibold tracking-tight text-paper">
-                    MeetSpace
-                  </span>
+                  <div>
+                    <span className="text-sm font-bold tracking-tight text-ink block leading-none">
+                      MeetSpace
+                    </span>
+                    <span className="text-[10px] font-mono font-semibold text-accent uppercase tracking-wider block mt-0.5">
+                      Meeting Studio
+                    </span>
+                  </div>
                 </div>
                 <button
                   type="button"
                   onClick={onClose}
                   aria-label="Đóng menu"
-                  className="p-1.5 rounded-sm text-paper/65 hover:text-paper hover:bg-room-soft cursor-pointer"
+                  className="p-1.5 rounded-xl text-ink-soft hover:text-ink hover:bg-paper-deep cursor-pointer"
                 >
-                  <X className="w-5 h-5" strokeWidth={1.5} />
+                  <X className="w-5 h-5" strokeWidth={1.75} />
                 </button>
               </div>
 
               <div className="grid grid-cols-2 gap-2 my-4">
-                <button
-                  type="button"
+                <Button
+                  size="sm"
                   onClick={() => {
                     onClose();
                     setCreateOpen(true);
                   }}
-                  className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-sm bg-accent text-accent-ink border border-ink text-xs font-medium shadow-[2px_2px_0_0_#0D0B09] cursor-pointer"
+                  className="gap-1.5 text-xs"
                 >
-                  <Plus className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <Plus className="w-3.5 h-3.5" strokeWidth={2} />
                   <span>{t.newMeeting}</span>
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
                   onClick={() => {
                     onClose();
                     setJoinOpen(true);
                   }}
-                  className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-sm bg-paper text-ink border border-ink text-xs font-medium shadow-[2px_2px_0_0_#0D0B09] cursor-pointer"
+                  className="gap-1.5 text-xs"
                 >
-                  <LogIn className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <LogIn className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} />
                   <span>{t.joinRoom}</span>
-                </button>
+                </Button>
               </div>
 
-              <nav className="flex flex-col gap-1.5 mt-2">
+              <nav className="space-y-1">
                 {navLinks.map((item) => {
-                  const isActive =
-                    item.href === "/dashboard"
-                      ? pathname === "/" || pathname === "/dashboard"
-                      : pathname.startsWith(item.href);
                   const Icon = item.icon;
-
+                  const isActive =
+                    pathname === item.href ||
+                    (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
                       onClick={onClose}
                       className={cn(
-                        "flex items-center gap-3 px-3.5 py-2.5 rounded-sm text-sm font-medium transition-colors",
+                        "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all",
                         isActive
-                          ? "bg-accent text-accent-ink border border-ink shadow-[2px_2px_0_0_#0D0B09]"
-                          : "text-paper/65 hover:bg-room-soft hover:text-paper"
+                          ? "bg-accent-soft text-accent font-semibold border border-accent/20"
+                          : "text-ink-soft hover:text-ink hover:bg-paper-deep font-medium"
                       )}
                     >
-                      <Icon className="w-4 h-4" strokeWidth={1.5} />
+                      <Icon className={cn("w-4 h-4 shrink-0", isActive ? "text-accent" : "text-ink-soft")} strokeWidth={1.85} />
                       <span>{item.name}</span>
                     </Link>
                   );
@@ -149,87 +156,58 @@ export function MobileNavigation({ isOpen, onClose }: MobileNavigationProps) {
               </nav>
             </div>
 
-            <div className="pt-4 border-t border-paper/15 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <Avatar className="w-9 h-9 border border-paper/30">
-                  {userProfile.avatar ? (
-                    <AvatarImage src={userProfile.avatar} alt={userProfile.name} />
-                  ) : null}
-                  <AvatarFallback className="bg-room-soft text-paper font-mono text-xs">
-                    {getInitials(userProfile.name)}
-                  </AvatarFallback>
-                </Avatar>
-                <div>
-                  <div className="text-xs font-semibold text-paper">{userProfile.name}</div>
-                  {userProfile.email && (
-                    <div className="text-[11px] text-paper/60">{userProfile.email}</div>
-                  )}
-                </div>
+            <div className="pt-3 border-t border-line flex items-center gap-2.5">
+              <Avatar className="w-8 h-8 border border-line">
+                {userProfile.avatar ? (
+                  <AvatarImage src={userProfile.avatar} alt={userProfile.name} />
+                ) : null}
+                <AvatarFallback className="bg-accent-soft text-accent text-xs font-bold">
+                  {getInitials(userProfile.name)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-ink truncate">{userProfile.name}</p>
+                {userProfile.email && (
+                  <p className="text-[11px] text-ink-soft truncate">{userProfile.email}</p>
+                )}
               </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Mobile Bottom Navigation Bar */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-paper border-t border-line px-4 py-2 flex items-center justify-around">
-        <Link
-          href="/dashboard"
-          className={cn(
-            "flex flex-col items-center gap-1 text-[10px] font-medium py-1 px-2 rounded-sm transition-colors",
-            pathname === "/" || pathname === "/dashboard"
-              ? "text-accent font-semibold"
-              : "text-ink-soft hover:text-ink"
-          )}
-        >
-          <LayoutDashboard className="w-4 h-4" strokeWidth={1.5} />
-          <span>{t.navDashboard}</span>
-        </Link>
-        <Link
-          href="/meetings"
-          className={cn(
-            "flex flex-col items-center gap-1 text-[10px] font-medium py-1 px-2 rounded-sm transition-colors",
-            pathname.startsWith("/meetings")
-              ? "text-accent font-semibold"
-              : "text-ink-soft hover:text-ink"
-          )}
-        >
-          <Video className="w-4 h-4" strokeWidth={1.5} />
-          <span>{t.navMeetings}</span>
-        </Link>
-        <button
-          type="button"
-          onClick={() => setCreateOpen(true)}
-          aria-label={t.newMeeting}
-          className="flex items-center justify-center -mt-5 w-11 h-11 rounded-sm bg-accent text-accent-ink border border-ink shadow-hard-sm hard-press-sm cursor-pointer"
-        >
-          <Plus className="w-5 h-5" strokeWidth={1.5} />
-        </button>
-        <Link
-          href="/schedule"
-          className={cn(
-            "flex flex-col items-center gap-1 text-[10px] font-medium py-1 px-2 rounded-sm transition-colors",
-            pathname.startsWith("/schedule")
-              ? "text-accent font-semibold"
-              : "text-ink-soft hover:text-ink"
-          )}
-        >
-          <Calendar className="w-4 h-4" strokeWidth={1.5} />
-          <span>{t.navSchedule}</span>
-        </Link>
-        <Link
-          href="/contacts"
-          className={cn(
-            "flex flex-col items-center gap-1 text-[10px] font-medium py-1 px-2 rounded-sm transition-colors",
-            pathname.startsWith("/contacts")
-              ? "text-accent font-semibold"
-              : "text-ink-soft hover:text-ink"
-          )}
-        >
-          <Users className="w-4 h-4" strokeWidth={1.5} />
-          <span>{t.navContacts}</span>
-        </Link>
-      </div>
+      {/* Mobile Bottom Tab Bar */}
+      <nav
+        aria-label="Điều hướng nhanh"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-paper/95 backdrop-blur-md border-t border-line grid grid-cols-4 px-2 shadow-[0_-4px_16px_rgba(53,43,39,0.06)]"
+      >
+        {bottomTabs.map((item) => {
+          const Icon = item.icon;
+          const isActive =
+            pathname === item.href ||
+            (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn(
+                "flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors",
+                isActive ? "text-accent" : "text-ink-soft"
+              )}
+            >
+              <span
+                className={cn(
+                  "px-3 py-1 rounded-full transition-colors",
+                  isActive ? "bg-accent-soft text-accent" : ""
+                )}
+              >
+                <Icon className="w-4 h-4" strokeWidth={isActive ? 2.2 : 1.75} />
+              </span>
+              <span className="truncate max-w-[72px]">{item.name}</span>
+            </Link>
+          );
+        })}
+      </nav>
 
       <CreateMeetingDialog open={createOpen} onOpenChange={setCreateOpen} />
       <JoinMeetingDialog open={joinOpen} onOpenChange={setJoinOpen} />

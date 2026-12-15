@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Clock,
   Users,
-  ArrowUpRight,
   ChevronRight,
   Video,
   Calendar,
@@ -47,7 +46,7 @@ export function MeetingInsights() {
               description: m.description || "",
               status,
               startTime: startTimeStr,
-              duration: m.meetingType === "INSTANT" ? "Live" : "45 min",
+              duration: m.meetingType === "INSTANT" ? "Live" : "45 phút",
               meetingLink: `/meeting/${m.meetingCode}`,
               host: {
                 name: m.host?.fullName || "Chủ phòng",
@@ -87,23 +86,22 @@ export function MeetingInsights() {
   }, [filter, meetings]);
 
   return (
-    <div className="bg-paper border border-ink rounded-sm shadow-hard w-full p-5 sm:p-6">
+    <div className="studio-card rounded-2xl w-full p-5 sm:p-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-line">
         <div>
-          <h3 className="font-editorial text-xl font-medium text-ink">
+          <h3 className="text-base font-bold text-ink">
             {t.meetingOverview}
           </h3>
           <p className="text-xs text-ink-soft mt-0.5">
             {isVietnamese
-              ? "Danh sách các buổi họp và phiên thảo luận gần đây"
-              : "Overview of recent meetings and collaborative calls"}
+              ? "Các cuộc họp gần đây và sắp diễn ra"
+              : "Recent and upcoming meetings"}
           </p>
         </div>
 
-        {/* Filter Tabs */}
         <div className="flex items-center gap-2">
-          <div className="bg-paper-deep border border-line flex p-1 rounded-sm">
+          <div className="bg-paper-deep border border-line flex p-1 rounded-xl">
             {[
               { id: "all" as const, label: t.allFilter },
               { id: "upcoming" as const, label: t.upcomingFilter },
@@ -113,9 +111,9 @@ export function MeetingInsights() {
                 key={item.id}
                 type="button"
                 onClick={() => setFilter(item.id)}
-                className={`px-3 py-1 text-xs font-medium rounded-sm transition-colors cursor-pointer ${
+                className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                   filter === item.id
-                    ? "bg-accent text-accent-ink border border-ink"
+                    ? "bg-paper text-accent shadow-xs"
                     : "text-ink-soft hover:text-ink"
                 }`}
               >
@@ -125,120 +123,109 @@ export function MeetingInsights() {
           </div>
 
           <Link href="/meetings">
-            <Button variant="ghost" size="sm" className="text-xs text-accent font-medium gap-1">
-              <span>{isVietnamese ? "Xem tất cả" : "View All"}</span>
-              <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <Button variant="ghost" size="sm" className="text-xs text-accent font-semibold gap-1">
+              <span>{isVietnamese ? "Xem tất cả" : "View all"}</span>
+              <ChevronRight className="w-3.5 h-3.5" />
             </Button>
           </Link>
         </div>
       </div>
 
-      {/* Meeting Cards List */}
-      <div className="divide-y divide-line mt-2">
-        {displayMeetings.map((item) => {
-          const isLive = item.status === "in_progress";
-          const isUpcoming = item.status === "upcoming";
+      {/* List */}
+      <div className="divide-y divide-line mt-1">
+        {displayMeetings.length === 0 ? (
+          <div className="py-10 text-center text-xs text-ink-soft">
+            {isVietnamese ? "Chưa có cuộc họp nào trong mục này." : "No meetings in this view."}
+          </div>
+        ) : (
+          displayMeetings.map((item) => {
+            const isLive = item.status === "in_progress";
+            const isUpcoming = item.status === "upcoming";
 
-          return (
-            <div
-              key={item.id}
-              className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 group hover:bg-paper-deep/50 rounded-sm px-2.5 -mx-2 transition-colors"
-            >
-              <div className="flex items-start sm:items-center gap-3.5">
-                <div
-                  className={`w-10 h-10 rounded-sm flex items-center justify-center shrink-0 border ${
-                    isLive
-                      ? "bg-accent/15 text-accent border-accent"
-                      : isUpcoming
-                      ? "bg-paper-deep text-ink border-ink/40"
-                      : "bg-paper-deep/60 text-ink-soft border-line"
-                  }`}
-                >
-                  {isLive ? (
-                    <Video className="w-4 h-4" strokeWidth={1.5} />
-                  ) : isUpcoming ? (
-                    <Calendar className="w-4 h-4" strokeWidth={1.5} />
-                  ) : (
-                    <Film className="w-4 h-4" strokeWidth={1.5} />
-                  )}
-                </div>
-
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h4 className="font-editorial text-base font-medium text-ink group-hover:text-accent transition-colors">
-                      {item.title}
-                    </h4>
-
-                    {isLive && (
-                      <Badge variant="live" className="text-[10px]">
-                        {isVietnamese ? "Đang đi" : "In Transit"}
-                      </Badge>
-                    )}
-                    {isUpcoming && (
-                      <Badge variant="accent" className="text-[10px]">
-                        {isVietnamese ? "Sắp khởi hành" : "Upcoming"}
-                      </Badge>
-                    )}
-                    {!isLive && !isUpcoming && (
-                      <Badge variant="secondary" className="text-[10px]">
-                        {isVietnamese ? "Đã đến" : "Completed"}
-                      </Badge>
+            return (
+              <div
+                key={item.id}
+                className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-paper-deep/45 rounded-xl px-2.5 -mx-2.5 transition-colors"
+              >
+                <div className="flex items-start sm:items-center gap-3">
+                  <div
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                      isLive
+                        ? "bg-coral-soft text-[#A34B42] dark:text-[#E59990]"
+                        : isUpcoming
+                        ? "bg-accent-soft text-accent"
+                        : "bg-paper-deep text-ink-soft"
+                    }`}
+                  >
+                    {isLive ? (
+                      <Video className="w-4 h-4" />
+                    ) : isUpcoming ? (
+                      <Calendar className="w-4 h-4" />
+                    ) : (
+                      <Film className="w-4 h-4" />
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 font-mono text-[11px] text-ink-soft">
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" strokeWidth={1.5} />
-                      {item.startTime} {item.duration ? `(${item.duration})` : ""}
-                    </span>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="text-sm font-semibold text-ink">{item.title}</h4>
+                      {isLive && (
+                        <Badge variant="live">{isVietnamese ? "Đang diễn ra" : "On Air"}</Badge>
+                      )}
+                      {isUpcoming && (
+                        <Badge variant="warning">{isVietnamese ? "Sắp tới" : "Upcoming"}</Badge>
+                      )}
+                      {!isLive && !isUpcoming && (
+                        <Badge variant="secondary">{isVietnamese ? "Đã kết thúc" : "Ended"}</Badge>
+                      )}
+                    </div>
 
-                    <span>Host: {item.host.name}</span>
-
-                    <div className="flex items-center gap-1">
-                      <Users className="w-3.5 h-3.5" strokeWidth={1.5} />
-                      <span>
-                        {item.participants.length} {isVietnamese ? "thành viên" : "members"}
+                    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 mt-1 text-xs text-ink-soft">
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px]">
+                        <Clock className="w-3 h-3 text-ink-soft" />
+                        {item.startTime}
+                      </span>
+                      <span>{item.host.name}</span>
+                      <span className="inline-flex items-center gap-1">
+                        <Users className="w-3 h-3 text-accent" />
+                        {item.participants.length}
                       </span>
                     </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-0 border-line">
-                <div className="flex -space-x-2 overflow-hidden">
-                  {item.participants.slice(0, 3).map((p, idx) => (
-                    <Avatar key={idx} className="w-7 h-7 border border-ink bg-paper">
-                      {p.avatar ? <AvatarImage src={p.avatar} alt={p.name} /> : null}
-                      <AvatarFallback className="text-[9px] font-mono bg-paper-deep text-ink font-medium">
-                        {getInitials(p.name)}
-                      </AvatarFallback>
-                    </Avatar>
-                  ))}
-                  {item.participants.length > 3 && (
-                    <span className="flex items-center justify-center w-7 h-7 rounded-full bg-paper-deep font-mono text-[10px] font-medium text-ink border border-ink">
-                      +{item.participants.length - 3}
-                    </span>
-                  )}
+                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-0 border-line">
+                  <div className="flex -space-x-2 overflow-hidden">
+                    {item.participants.slice(0, 3).map((p, idx) => (
+                      <Avatar key={idx} className="w-7 h-7 border-2 border-paper bg-paper-deep">
+                        {p.avatar ? <AvatarImage src={p.avatar} alt={p.name} /> : null}
+                        <AvatarFallback className="text-[9px] font-bold bg-accent-soft text-accent">
+                          {getInitials(p.name)}
+                        </AvatarFallback>
+                      </Avatar>
+                    ))}
+                  </div>
+
+                  <Link href={`/join?room=${encodeURIComponent(item.roomId)}`}>
+                    <Button
+                      size="sm"
+                      variant={isLive ? "live" : isUpcoming ? "accent" : "outline"}
+                      className="text-xs h-8 px-3.5"
+                    >
+                      {isLive
+                        ? isVietnamese
+                          ? "Vào ngay"
+                          : "Join live"
+                        : isVietnamese
+                        ? "Chi tiết"
+                        : "Open"}
+                    </Button>
+                  </Link>
                 </div>
-
-                {isLive ? (
-                  <Link href={`/meeting/${item.roomId}`}>
-                    <Button size="sm" variant="accent" className="text-xs h-8 px-3.5">
-                      <span>{isVietnamese ? "Lên tàu" : "Board"}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5 ml-1" strokeWidth={1.5} />
-                    </Button>
-                  </Link>
-                ) : (
-                  <Link href={`/meeting/${item.roomId}`}>
-                    <Button variant="outline" size="sm" className="text-xs h-8 px-3.5">
-                      {isVietnamese ? "Chi tiết" : "Details"}
-                    </Button>
-                  </Link>
-                )}
               </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
     </div>
   );

@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Mail, ArrowLeft, ArrowRight, CheckCircle2, KeyRound, Lock } from "lucide-react";
+import { Mail, ArrowLeft, CheckCircle2, KeyRound, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -80,47 +80,47 @@ function ForgotPasswordForm() {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-paper bg-paper-grain p-6 text-ink">
-      <div className="bg-paper border border-ink w-full max-w-md p-8 sm:p-10 rounded-sm shadow-hard space-y-6">
-        <div className="flex items-center gap-2.5">
-          <MeetSpaceLogo className="w-9 h-9" />
-          <span className="font-editorial font-medium text-lg text-ink">MeetSpace</span>
-        </div>
+    <div className="min-h-screen w-full flex items-center justify-center studio-canvas p-6 text-ink">
+      <div className="studio-card w-full max-w-md p-7 sm:p-9 rounded-2xl space-y-6">
+        <Link href="/" className="flex items-center gap-2.5 w-fit">
+          <MeetSpaceLogo className="w-8 h-8" />
+          <span className="text-base font-semibold text-ink">MeetSpace</span>
+        </Link>
 
-        <div>
-          <h1 className="font-editorial text-2xl font-medium text-ink">
-            Đặt lại <em className="italic text-accent font-normal">mật khẩu</em>
+        <div className="space-y-1.5">
+          <h1 className="text-2xl font-bold text-ink tracking-tight">
+            Đặt lại mật khẩu
           </h1>
-          <p className="text-xs text-ink-soft mt-1.5 leading-relaxed">
+          <p className="text-sm text-ink-soft leading-relaxed">
             {step === "request"
-              ? "Nhập địa chỉ email của bạn, hệ thống sẽ tạo mã xác nhận khôi phục mật khẩu (có hiệu lực 15 phút)."
+              ? "Nhập địa chỉ email của bạn để nhận mã khôi phục mật khẩu (có hiệu lực 15 phút)."
               : step === "reset"
               ? "Nhập mã xác nhận từ email và thiết lập mật khẩu mới cho tài khoản."
-              : "Mật khẩu tài khoản của bạn đã được cập nhật an toàn."}
+              : "Mật khẩu tài khoản của bạn đã được cập nhật."}
           </p>
         </div>
 
         {errorMsg && (
-          <div className="p-3 rounded-sm bg-danger/10 border border-danger/40 text-danger text-xs">
+          <div className="p-3 rounded-lg bg-danger/10 border border-danger/25 text-danger text-xs">
             {errorMsg}
           </div>
         )}
 
         {step === "done" ? (
-          <div className="p-4 rounded-sm bg-moss/10 border border-moss/40 text-ink space-y-2">
-            <div className="flex items-center gap-2 font-medium text-xs text-moss">
-              <CheckCircle2 className="w-4 h-4" strokeWidth={1.5} />
+          <div className="p-4 rounded-xl bg-moss/10 border border-moss/25 text-ink space-y-1.5">
+            <div className="flex items-center gap-2 font-medium text-sm text-moss">
+              <CheckCircle2 className="w-4 h-4" />
               <span>Đặt lại mật khẩu thành công</span>
             </div>
             <p className="text-xs leading-relaxed text-ink-soft">
-              Mật khẩu của bạn đã được cập nhật. Đang chuyển hướng về trang đăng nhập...
+              Đang chuyển hướng về trang đăng nhập...
             </p>
           </div>
         ) : step === "reset" ? (
           <form onSubmit={handleResetSubmit} className="space-y-4">
             {devHintToken && (
-              <div className="p-3 rounded-sm bg-paper-deep border border-line text-xs space-y-1">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-ink-soft block">
+              <div className="p-3 rounded-lg bg-paper-deep border border-line text-xs space-y-1">
+                <span className="font-medium text-ink-soft block">
                   Chế độ phát triển (SMTP chưa cấu hình)
                 </span>
                 <p className="text-ink-soft">
@@ -129,73 +129,75 @@ function ForgotPasswordForm() {
               </div>
             )}
 
-            <div>
-              <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
+            <div className="space-y-1.5">
+              <label htmlFor="reset-token" className="text-xs font-medium text-ink block">
                 Mã xác nhận khôi phục
               </label>
               <div className="relative">
-                <KeyRound className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
+                <KeyRound className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" />
                 <Input
+                  id="reset-token"
                   type="text"
                   required
-                  placeholder="VD: A1B2C3D4E5"
+                  placeholder="Ví dụ: A1B2C3D4E5"
                   value={resetToken}
                   onChange={(e) => setResetToken(e.target.value)}
-                  className="pl-9 text-xs h-10 font-mono uppercase"
+                  className="pl-9 h-10 font-mono uppercase"
                 />
               </div>
             </div>
 
-            <div>
-              <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
+            <div className="space-y-1.5">
+              <label htmlFor="reset-new-pw" className="text-xs font-medium text-ink block">
                 Mật khẩu mới
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
+                <Lock className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" />
                 <Input
+                  id="reset-new-pw"
                   type="password"
                   required
                   minLength={6}
                   placeholder="Tối thiểu 6 ký tự"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="pl-9 text-xs h-10"
+                  className="pl-9 h-10"
                 />
               </div>
             </div>
 
-            <div>
-              <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
+            <div className="space-y-1.5">
+              <label htmlFor="reset-confirm-pw" className="text-xs font-medium text-ink block">
                 Xác nhận mật khẩu mới
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
+                <Lock className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" />
                 <Input
+                  id="reset-confirm-pw"
                   type="password"
                   required
                   minLength={6}
                   placeholder="Nhập lại mật khẩu mới"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="pl-9 text-xs h-10"
+                  className="pl-9 h-10"
                 />
               </div>
             </div>
 
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 pt-1">
               <Button
                 type="submit"
                 variant="accent"
                 disabled={loading}
-                className="w-full h-10 text-xs font-medium flex items-center justify-center gap-2"
+                className="w-full h-10 text-sm font-medium"
               >
-                <span>{loading ? "Đang cập nhật..." : "Xác nhận đặt lại mật khẩu"}</span>
-                <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
+                {loading ? "Đang cập nhật..." : "Xác nhận đặt lại mật khẩu"}
               </Button>
               <button
                 type="button"
                 onClick={() => setStep("request")}
-                className="text-xs text-ink-soft hover:text-ink py-1 cursor-pointer"
+                className="text-xs text-ink-soft hover:text-ink py-1.5 cursor-pointer"
               >
                 Gửi lại mã cho email khác
               </button>
@@ -203,19 +205,20 @@ function ForgotPasswordForm() {
           </form>
         ) : (
           <form onSubmit={handleRequestSubmit} className="space-y-4">
-            <div>
-              <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
-                Địa chỉ Email
+            <div className="space-y-1.5">
+              <label htmlFor="forgot-email" className="text-xs font-medium text-ink block">
+                Địa chỉ email
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
+                <Mail className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" />
                 <Input
+                  id="forgot-email"
                   type="email"
                   required
-                  placeholder="ten@example.com"
+                  placeholder="ban@congty.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="pl-9 text-xs h-10"
+                  className="pl-9 h-10"
                 />
               </div>
             </div>
@@ -224,21 +227,20 @@ function ForgotPasswordForm() {
               type="submit"
               variant="accent"
               disabled={loading}
-              className="w-full h-10 text-xs font-medium flex items-center justify-center gap-2"
+              className="w-full h-10 text-sm font-medium"
             >
-              <span>{loading ? "Đang gửi mã..." : "Gửi mã đặt lại mật khẩu"}</span>
-              <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
+              {loading ? "Đang gửi mã..." : "Gửi mã đặt lại mật khẩu"}
             </Button>
           </form>
         )}
 
-        <div className="pt-2 text-center">
+        <div className="pt-1 text-center">
           <Link
             href="/login"
             className="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline"
           >
-            <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} />
-            <span>Quay lại trang đăng nhập</span>
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Quay lại đăng nhập</span>
           </Link>
         </div>
       </div>
@@ -250,7 +252,7 @@ export default function ForgotPasswordPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="min-h-screen w-full flex items-center justify-center bg-paper text-ink font-mono text-xs">
+        <div className="min-h-screen w-full flex items-center justify-center bg-canvas text-ink-soft text-sm">
           Đang tải...
         </div>
       }

@@ -56,16 +56,16 @@ export function VideoGrid({
     return (
       <div className="flex-1 flex flex-col lg:flex-row gap-4 p-4 sm:p-5 min-h-0 overflow-hidden">
         {/* Main Screen Share Preview */}
-        <div className="flex-1 relative rounded-sm bg-room-soft border border-paper/20 flex flex-col justify-between p-4 overflow-hidden">
+        <div className="flex-1 relative rounded-xl bg-room-soft border border-white/10 flex flex-col justify-between p-4 overflow-hidden">
           <div className="relative z-10 flex items-center justify-between">
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-sm bg-room border border-paper/20 text-paper text-xs">
-              <Monitor className="w-4 h-4 text-moss" strokeWidth={1.5} />
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-sm text-white text-xs">
+              <Monitor className="w-4 h-4 text-moss" />
               <span className="font-semibold">
                 {screenSharerName || (isVietnamese ? "Thành viên" : "Presenter")}
               </span>
-              <span className="text-paper/70">{t.isSharingScreen}</span>
+              <span className="text-white/70">{t.isSharingScreen}</span>
             </div>
-            <span className="px-2.5 py-1 rounded-sm bg-room text-paper/85 text-[11px] font-mono border border-paper/15">
+            <span className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-sm text-white/85 text-[11px] font-mono">
               {isVietnamese ? "Trực tiếp HD" : "Live HD"}
             </span>
           </div>
@@ -81,14 +81,11 @@ export function VideoGrid({
             </div>
           ) : (
             <div className="absolute inset-0 flex items-center justify-center p-8 z-0">
-              <div className="w-full max-w-xl bg-paper text-ink rounded-sm border border-ink shadow-hard p-6 space-y-3">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-accent">
-                  {isVietnamese ? "TRÌNH CHIẾU MÀN HÌNH" : "SCREEN SHARE"}
-                </span>
-                <h4 className="font-editorial text-xl font-medium">
-                  {isVietnamese ? "Chia sẻ màn hình cuộc họp" : "Live Screen Sharing"}
+              <div className="w-full max-w-xl bg-room text-white rounded-2xl border border-white/15 p-6 space-y-2.5 text-center">
+                <h4 className="text-lg font-semibold">
+                  {isVietnamese ? "Chia sẻ màn hình cuộc họp" : "Live screen sharing"}
                 </h4>
-                <p className="text-xs text-ink-soft leading-relaxed">
+                <p className="text-xs text-white/65 leading-relaxed">
                   {isVietnamese
                     ? "Hình ảnh và âm thanh được truyền trực tiếp qua kết nối WebRTC độ trễ thấp."
                     : "Direct real-time WebRTC screen sharing and audio streaming."}
@@ -102,9 +99,9 @@ export function VideoGrid({
               type="button"
               onClick={() => screenVideoRef.current?.requestFullscreen?.()}
               aria-label="Toàn màn hình"
-              className="editorial-focus p-2 rounded-sm bg-room text-paper hover:bg-room-soft border border-paper/20 cursor-pointer"
+              className="p-2 rounded-lg bg-black/60 backdrop-blur-sm text-white hover:bg-black/80 transition-colors cursor-pointer"
             >
-              <Maximize2 className="w-4 h-4" strokeWidth={1.5} />
+              <Maximize2 className="w-4 h-4" />
             </button>
           </div>
         </div>

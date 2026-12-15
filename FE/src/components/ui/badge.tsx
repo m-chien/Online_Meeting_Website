@@ -3,26 +3,19 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-sm px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider font-medium border transition-colors focus:outline-2 focus:outline-offset-2 focus:outline-accent",
+  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors",
   {
     variants: {
       variant: {
-        default:
-          "border-ink bg-ink text-paper",
-        secondary:
-          "border-line bg-paper-deep text-ink-soft",
-        outline:
-          "border-line text-ink bg-transparent",
-        success:
-          "border-moss/40 bg-moss/10 text-moss",
-        danger:
-          "border-danger/40 bg-danger/10 text-danger",
-        warning:
-          "border-accent/40 bg-accent/10 text-accent",
-        accent:
-          "border-accent/40 bg-accent/10 text-accent",
-        live:
-          "border-accent bg-accent text-accent-ink",
+        default: "border-transparent bg-ink text-paper",
+        secondary: "border-line bg-paper-deep text-ink-soft",
+        destructive: "border-danger/25 bg-danger/12 text-danger",
+        outline: "border-line bg-paper text-ink-soft",
+        success: "border-accent/25 bg-accent-soft text-accent",
+        warning: "border-[#B88A3E]/30 bg-[#F4EAD6] text-[#8B6422] dark:bg-[#B88A3E]/18 dark:text-[#D9B36C]",
+        accent: "border-accent/25 bg-accent-soft text-accent",
+        live: "border-coral/30 bg-coral-soft text-[#A34B42] dark:text-[#E59990]",
+        sky: "border-accent/20 bg-paper-deep text-ink-soft",
       },
     },
     defaultVariants: {

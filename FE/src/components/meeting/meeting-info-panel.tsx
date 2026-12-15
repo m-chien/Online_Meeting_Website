@@ -45,110 +45,110 @@ export function MeetingInfoPanel({
   };
 
   return (
-    <aside className="w-80 sm:w-96 bg-room-soft border-l border-paper/15 flex flex-col h-full text-paper shrink-0 z-20">
-      <div className="p-4 border-b border-paper/15 flex items-center justify-between">
+    <aside className="w-80 sm:w-96 bg-room-soft border-l border-white/10 flex flex-col h-full text-white shrink-0 z-20">
+      <div className="p-4 border-b border-white/10 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Info className="w-4 h-4 text-accent" strokeWidth={1.5} />
+          <Info className="w-4 h-4 text-accent" />
           <h3 className="text-sm font-semibold">{t.infoPanelTitle}</h3>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Đóng thông tin"
-          className="editorial-focus p-1.5 rounded-sm text-paper/65 hover:text-paper hover:bg-room transition-colors cursor-pointer"
+          className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
         >
-          <X className="w-4 h-4" strokeWidth={1.5} />
+          <X className="w-4 h-4" />
         </button>
       </div>
 
       <div className="p-4 space-y-5 flex-1 overflow-y-auto text-xs">
         <div>
-          <span className="font-mono text-[10px] text-paper/60 uppercase tracking-wider block mb-1">
+          <span className="text-xs text-white/55 block mb-1">
             {t.meetingTopicLabel}
           </span>
-          <p className="font-editorial text-lg font-medium text-paper">{meetingTitle}</p>
+          <p className="text-base font-semibold text-white">{meetingTitle}</p>
         </div>
 
-        <div>
-          <span className="font-mono text-[10px] text-paper/60 uppercase tracking-wider block mb-1.5">
+        <div className="space-y-1.5">
+          <span className="text-xs text-white/55 block">
             {t.meetingInfoCode}
           </span>
           <div className="flex items-center gap-2">
             <Input
               readOnly
               value={roomId}
-              className="h-9 bg-room border-paper/20 text-paper font-mono text-xs"
+              className="h-9 bg-room border-white/15 text-white font-mono text-xs"
             />
             <Button
               size="sm"
               variant="outline"
               onClick={handleCopyId}
-              className="h-9 bg-room border-paper/20 text-paper hover:bg-room-soft shadow-none"
+              className="h-9 bg-white/8 border-white/15 text-white hover:bg-white/15 shadow-none"
               title={t.copyCodeBtn}
             >
               {copiedId ? (
-                <Check className="w-3.5 h-3.5 text-moss" strokeWidth={1.5} />
+                <Check className="w-3.5 h-3.5 text-moss" />
               ) : (
-                <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <Copy className="w-3.5 h-3.5" />
               )}
             </Button>
           </div>
         </div>
 
-        <div>
-          <span className="font-mono text-[10px] text-paper/60 uppercase tracking-wider block mb-1.5">
+        <div className="space-y-1.5">
+          <span className="text-xs text-white/55 block">
             {t.passcodeLabel}
           </span>
           <Input
             readOnly
             value={passcode}
-            className="h-9 bg-room border-paper/20 text-paper font-mono text-xs"
+            className="h-9 bg-room border-white/15 text-white font-mono text-xs"
           />
         </div>
 
-        <div>
-          <span className="font-mono text-[10px] text-paper/60 uppercase tracking-wider block mb-1.5">
+        <div className="space-y-1.5">
+          <span className="text-xs text-white/55 block">
             {t.meetingInfoLink}
           </span>
           <div className="flex items-center gap-2">
             <Input
               readOnly
               value={meetingUrl}
-              className="h-9 bg-room border-paper/20 text-paper font-mono text-xs"
+              className="h-9 bg-room border-white/15 text-white font-mono text-xs"
             />
             <Button
               size="sm"
               variant="outline"
               onClick={handleCopyLink}
-              className="h-9 bg-room border-paper/20 text-paper hover:bg-room-soft shadow-none"
+              className="h-9 bg-white/8 border-white/15 text-white hover:bg-white/15 shadow-none"
               title={t.copyLinkBtn}
             >
               {copiedLink ? (
-                <Check className="w-3.5 h-3.5 text-moss" strokeWidth={1.5} />
+                <Check className="w-3.5 h-3.5 text-moss" />
               ) : (
-                <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <Copy className="w-3.5 h-3.5" />
               )}
             </Button>
           </div>
         </div>
 
-        <div className="p-4 rounded-sm bg-room border border-paper/15 space-y-2">
+        <div className="p-4 rounded-xl bg-room border border-white/10 space-y-2.5">
           <div className="flex items-center gap-2 text-moss font-medium">
-            <ShieldCheck className="w-4 h-4" strokeWidth={1.5} />
-            <span>{isVietnamese ? "Mã hóa đầu-cuối DTLS-SRTP" : "End-to-End Encryption"}</span>
+            <ShieldCheck className="w-4 h-4" />
+            <span>{isVietnamese ? "Mã hóa đầu-cuối DTLS-SRTP" : "End-to-end encryption"}</span>
           </div>
-          <p className="text-[11px] text-paper/70 leading-relaxed">
+          <p className="text-xs text-white/65 leading-relaxed">
             {isVietnamese
               ? "Tất cả luồng âm thanh, video và chia sẻ màn hình được mã hóa trực tiếp giữa các thiết bị trong phòng."
               : "All audio, video, and screen streams are encrypted directly between participants."}
           </p>
-          <div className="pt-2 border-t border-paper/10 flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-paper/75">
-            <span className="px-2 py-0.5 rounded-sm bg-room-soft border border-paper/15">
+          <div className="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2 text-[11px] text-white/70">
+            <span className="px-2 py-0.5 rounded-md bg-white/8 font-mono">
               {transportProvider === "LIVEKIT" ? "SFU: LiveKit" : "WebRTC P2P + STUN/TURN"}
             </span>
             {isRoomLocked && (
-              <span className="px-2 py-0.5 rounded-sm bg-accent/20 text-accent border border-accent/50">
-                {isVietnamese ? "Phòng đang khóa" : "Room Locked"}
+              <span className="px-2 py-0.5 rounded-md bg-accent/20 text-accent font-medium">
+                {isVietnamese ? "Phòng đang khóa" : "Room locked"}
               </span>
             )}
           </div>

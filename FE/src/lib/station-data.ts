@@ -20,8 +20,8 @@ function buildTodayTimestamp(offsetMinutesFromNow: number, baseMs?: number): num
 function sanitizeDescription(desc: string | undefined, title: string, isVietnamese: boolean): string {
   if (!desc || /mongodb|video conference session hosted/i.test(desc)) {
     return isVietnamese
-      ? `Chuyến họp "${title}" kết nối trực tiếp, âm thanh rõ và ghi chú gọn gàng.`
-      : `Live editorial meeting room for "${title}".`;
+      ? `Phòng họp "${title}" kết nối trực tiếp, âm thanh rõ và ghi chú gọn gàng.`
+      : `Live online meeting room for "${title}".`;
   }
   return desc;
 }

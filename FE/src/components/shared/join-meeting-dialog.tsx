@@ -2,14 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import {
-  Mic,
-  MicOff,
-  Video,
-  VideoOff,
-  ArrowRight,
-  LogIn,
-} from "lucide-react";
+import { Mic, MicOff, Video, VideoOff, LogIn } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -63,7 +56,11 @@ export function JoinMeetingDialog({
     e.preventDefault();
     const code = normalizeRoomCode(meetingCode);
     if (!code) {
-      setError(isVietnamese ? "Vui lòng nhập mã cuộc họp hoặc đường dẫn URL." : "Please enter a valid Meeting ID or link.");
+      setError(
+        isVietnamese
+          ? "Vui lòng nhập mã cuộc họp hoặc dán liên kết."
+          : "Please enter a valid meeting code or link."
+      );
       return;
     }
 
@@ -79,23 +76,21 @@ export function JoinMeetingDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[460px] p-6">
+      <DialogContent className="sm:max-w-[440px] p-6">
         <form onSubmit={handleJoin}>
           <DialogHeader>
-            <div className="flex items-center gap-3 mb-1">
-              <span className="p-2 rounded-sm bg-paper-deep text-accent border border-ink">
-                <LogIn className="w-5 h-5" strokeWidth={1.5} />
+            <div className="flex items-center gap-2.5 mb-1">
+              <span className="w-9 h-9 rounded-lg bg-accent/10 text-accent flex items-center justify-center">
+                <LogIn className="w-4 h-4" />
               </span>
-              <DialogTitle className="font-editorial text-2xl font-medium">{t.joinModalTitle}</DialogTitle>
+              <DialogTitle className="text-lg font-semibold">{t.joinModalTitle}</DialogTitle>
             </div>
-            <DialogDescription>
-              {t.joinModalDesc}
-            </DialogDescription>
+            <DialogDescription>{t.joinModalDesc}</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-4">
-            <div>
-              <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-ink block">
                 {t.meetingCodeInputLabel}
               </label>
               <Input
@@ -107,51 +102,63 @@ export function JoinMeetingDialog({
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
-                placeholder={isVietnamese ? "Ví dụ: msp-sprint-sync hoặc dán link phòng" : "e.g. msp-sprint-sync or paste URL"}
+                placeholder={isVietnamese ? "Ví dụ: msp-xxx-xxx hoặc dán liên kết" : "e.g. msp-xxx-xxx or paste URL"}
                 className="font-mono text-sm h-10"
                 autoFocus
               />
-              {error && <p className="text-xs text-danger mt-1">{error}</p>}
+              {error && <p className="text-xs text-danger">{error}</p>}
             </div>
 
-            <div>
-              <label className="font-mono text-[11px] uppercase tracking-wider text-ink-soft mb-1.5 block">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-ink block">
                 {t.yourNameInputLabel}
               </label>
               <Input
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder={isVietnamese ? "Nhập tên của bạn (ví dụ: Minh)..." : "Your name (e.g. Alex)..."}
+                placeholder={isVietnamese ? "Nhập tên của bạn..." : "Your name..."}
                 className="h-10"
               />
             </div>
 
-            {/* Quick AV Pre-flight Toggles */}
-            <div className="bg-paper-deep/60 border border-line p-3.5 rounded-sm space-y-3">
-              <span className="font-mono text-[10px] font-medium text-ink-soft uppercase tracking-wider block">
-                {isVietnamese ? "Cài đặt Micro & Camera trước khi vào" : "Pre-flight Audio & Video"}
+            <div className="bg-paper-deep/50 border border-line p-3.5 rounded-xl space-y-3">
+              <span className="text-xs font-medium text-ink-soft block">
+                {isVietnamese ? "Thiết bị khi vào phòng" : "Audio & video on join"}
               </span>
+
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className={`p-2 rounded-sm border ${micOn ? "bg-paper border-ink text-moss" : "bg-danger/10 border-danger/40 text-danger"}`}>
-                    {micOn ? <Mic className="w-4 h-4" strokeWidth={1.5} /> : <MicOff className="w-4 h-4" strokeWidth={1.5} />}
+                  <div
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                      micOn ? "bg-moss/10 text-moss" : "bg-danger/10 text-danger"
+                    }`}
+                  >
+                    {micOn ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
                   </div>
                   <div>
-                    <div className="text-xs font-medium text-ink">Microphone</div>
-                    <div className="text-[11px] text-ink-soft">{micOn ? (isVietnamese ? "Bật tiếng khi vào" : "Unmuted upon entry") : (isVietnamese ? "Tắt tiếng" : "Muted")}</div>
+                    <div className="text-xs font-medium text-ink">Micro</div>
+                    <div className="text-[11px] text-ink-soft">
+                      {micOn ? (isVietnamese ? "Bật tiếng" : "Unmuted") : (isVietnamese ? "Tắt tiếng" : "Muted")}
+                    </div>
                   </div>
                 </div>
                 <Switch checked={micOn} onCheckedChange={setMicOn} />
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-line">
+              <div className="flex items-center justify-between pt-2.5 border-t border-line">
                 <div className="flex items-center gap-2.5">
-                  <div className={`p-2 rounded-sm border ${cameraOn ? "bg-paper border-ink text-ink" : "bg-danger/10 border-danger/40 text-danger"}`}>
-                    {cameraOn ? <Video className="w-4 h-4" strokeWidth={1.5} /> : <VideoOff className="w-4 h-4" strokeWidth={1.5} />}
+                  <div
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                      cameraOn ? "bg-accent/10 text-accent" : "bg-danger/10 text-danger"
+                    }`}
+                  >
+                    {cameraOn ? <Video className="w-4 h-4" /> : <VideoOff className="w-4 h-4" />}
                   </div>
                   <div>
-                    <div className="text-xs font-medium text-ink">Camera Preview</div>
-                    <div className="text-[11px] text-ink-soft">{cameraOn ? (isVietnamese ? "Bật camera" : "Camera enabled") : (isVietnamese ? "Tắt camera" : "Camera turned off")}</div>
+                    <div className="text-xs font-medium text-ink">Camera</div>
+                    <div className="text-[11px] text-ink-soft">
+                      {cameraOn ? (isVietnamese ? "Bật camera" : "Camera on") : (isVietnamese ? "Tắt camera" : "Camera off")}
+                    </div>
                   </div>
                 </div>
                 <Switch checked={cameraOn} onCheckedChange={setCameraOn} />
@@ -159,20 +166,12 @@ export function JoinMeetingDialog({
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => onOpenChange(false)}
-            >
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t.cancel}
             </Button>
-            <Button
-              type="submit"
-              className="flex items-center gap-1.5"
-            >
-              <span>{t.joinRoomBtn}</span>
-              <ArrowRight className="w-4 h-4" />
+            <Button type="submit" variant="accent">
+              {t.joinRoomBtn}
             </Button>
           </DialogFooter>
         </form>
