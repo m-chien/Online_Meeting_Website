@@ -8,10 +8,29 @@ import { MeetingControls } from "@/components/meeting/meeting-controls";
 import { ParticipantsPanel } from "@/components/meeting/participants-panel";
 import { MeetingChatPanel } from "@/components/meeting/meeting-chat-panel";
 import { MeetingInfoPanel } from "@/components/meeting/meeting-info-panel";
-import { Participant, ChatMessage } from "@/types";
+import { MeetingPollsPanel } from "@/components/meeting/meeting-polls-panel";
+import { MeetingWhiteboard } from "@/components/meeting/meeting-whiteboard";
+import {
+  Participant,
+  ChatMessage,
+  PollItem,
+  PollEventMessage,
+  WhiteboardElement,
+  WhiteboardEventMessage,
+} from "@/types";
 import { MeetingStompService, StompChatMessageResponse } from "@/lib/stomp";
 import { WebRTCMeetingService, WebRTCSignal } from "@/lib/webrtc";
-import { getApiBaseUrl, meetingApi, chatApi, participantApi, recordingsApi, ApiChatMessage, ApiParticipant } from "@/lib/api";
+import {
+  getApiBaseUrl,
+  meetingApi,
+  chatApi,
+  pollApi,
+  whiteboardApi,
+  participantApi,
+  recordingsApi,
+  ApiChatMessage,
+  ApiParticipant,
+} from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 
@@ -52,7 +71,17 @@ function MeetingRoomInner() {
   const [isScreenSharing, setIsScreenSharing] = React.useState(false);
   const [isHandRaised, setIsHandRaised] = React.useState(false);
   const [layoutMode, setLayoutMode] = React.useState<"gallery" | "speaker">("gallery");
-  const [activePanel, setActivePanel] = React.useState<"participants" | "chat" | "info" | null>(null);
+  const [activePanel, setActivePanel] = React.useState<"participants" | "chat" | "polls" | "info" | null>(null);
+  const [isWhiteboardOpen, setIsWhiteboardOpen] = React.useState(false);
+  const [whiteboardElements, setWhiteboardElements] = React.useState<WhiteboardElement[]>([]);
+  const [whiteboardNotice, setWhiteboardNotice] = React.useState<string | null>(null);
+  const [polls, setPolls] = React.useState<PollItem[]>([]);
+  const [unreadChatCount, setUnreadChatCount] = React.useState(0);
+  const [clientPeerId, setClientPeerId] = React.useState<string>("");
+  const activePanelRef = React.useRef(activePanel);
+  React.useEffect(() => {
+    activePanelRef.current = activePanel;
+  }, [activePanel]);
   const [pinnedId, setPinnedId] = React.useState<string | null>(null);
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
   const [durationSeconds, setDurationSeconds] = React.useState(0);
@@ -66,11 +95,13 @@ function MeetingRoomInner() {
 
   React.useEffect(() => {
     if (!clientPeerIdRef.current) {
-      clientPeerIdRef.current = `peer-${
+      const generated = `peer-${
         typeof crypto !== "undefined" && crypto.randomUUID
           ? crypto.randomUUID().slice(0, 8)
           : Math.random().toString(36).slice(2, 10)
       }`;
+      clientPeerIdRef.current = generated;
+      setClientPeerId(generated);
     }
   }, []);
 
@@ -391,13 +422,14 @@ function MeetingRoomInner() {
     const targetRoomKey = meetingMongoId || roomId;
 
     const handleNewStompMessage = (msg: StompChatMessageResponse) => {
+      const senderPid = msg.sender?.participantId || msg.sender?.id || "sender";
       const isCurrentUser =
         msg.sender?.displayName === displayName ||
-        (participantId && msg.sender?.id === participantId);
+        (participantId && senderPid === participantId);
 
       const mapped: ChatMessage = {
         id: msg.id || `msg-${Date.now()}`,
-        senderId: msg.sender?.id || "sender",
+        senderId: senderPid,
         senderName: msg.sender?.displayName || "Participant",
         senderAvatar: msg.sender?.avatarUrl,
         content: msg.content,
@@ -405,13 +437,81 @@ function MeetingRoomInner() {
           ? new Date(msg.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
           : new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         isCurrentUser: !!isCurrentUser,
+        attachment: msg.attachment
+          ? {
+              id: msg.attachment.id,
+              name: msg.attachment.name,
+              size: msg.attachment.size,
+              type: msg.attachment.contentType,
+              url: msg.attachment.url,
+              isImage: msg.attachment.image,
+            }
+          : undefined,
       };
 
       setMessages((prev) => {
-        // Prevent duplicate messages if already present
         if (prev.some((m) => m.id === mapped.id)) return prev;
+        // Replace matching optimistic text message if server echoed back our message
+        if (mapped.isCurrentUser && !mapped.attachment) {
+          const optIdx = prev.findIndex(
+            (m) => m.id.startsWith("opt-") && m.content === mapped.content
+          );
+          if (optIdx !== -1) {
+            const copy = [...prev];
+            copy[optIdx] = mapped;
+            return copy;
+          }
+        }
         return [...prev, mapped];
       });
+
+      if (!isCurrentUser && activePanelRef.current !== "chat") {
+        setUnreadChatCount((c) => c + 1);
+      }
+    };
+
+    const handlePollEvent = (event: PollEventMessage) => {
+      if (!event?.poll) return;
+      setPolls((prev) => {
+        const exists = prev.some((p) => p.id === event.poll.id);
+        if (exists) {
+          return prev.map((p) => (p.id === event.poll.id ? event.poll : p));
+        }
+        return [event.poll, ...prev];
+      });
+      if (event.type === "CREATED") {
+        setToastMessage(
+          isVietnamese
+            ? `Bình chọn mới: "${event.poll.question}"`
+            : `New poll: "${event.poll.question}"`
+        );
+      }
+    };
+
+    const handleWhiteboardEvent = (event: WhiteboardEventMessage) => {
+      if (!event?.type) return;
+      if (event.type === "ADD" && event.element) {
+        const incoming = event.element;
+        setWhiteboardElements((prev) =>
+          prev.some((el) => el.id === incoming.id) ? prev : [...prev, incoming]
+        );
+        if (event.senderName && event.senderId !== (participantId || clientPeerIdRef.current)) {
+          setWhiteboardNotice(
+            isVietnamese
+              ? `${event.senderName} đang vẽ trên bảng trắng...`
+              : `${event.senderName} is drawing...`
+          );
+        }
+      } else if (event.type === "UNDO" && event.elementId) {
+        setWhiteboardElements((prev) => prev.filter((el) => el.id !== event.elementId));
+      } else if (event.type === "CLEAR") {
+        setWhiteboardElements([]);
+        setWhiteboardNotice(
+          isVietnamese
+            ? `${event.senderName || "Thành viên"} đã xóa bảng trắng`
+            : `${event.senderName || "A participant"} cleared the whiteboard`
+        );
+      }
     };
 
     const myId = participantId || clientPeerIdRef.current;
@@ -531,7 +631,9 @@ function MeetingRoomInner() {
           webrtcServiceRef.current?.join();
         }
       },
-      handleWebRTCSignal
+      handleWebRTCSignal,
+      handlePollEvent,
+      handleWhiteboardEvent
     );
 
     stompServiceRef.current = stompService;
@@ -584,7 +686,7 @@ function MeetingRoomInner() {
     const token = typeof window !== "undefined" ? localStorage.getItem("meetspace_access_token") : null;
     stompService.connect(token || undefined);
 
-    // Initial fetch of chat message history from MongoDB
+    // Initial fetch of chat message history, live polls, and whiteboard state from Backend
     const syncChatHistory = () => {
       chatApi
         .getMessages(targetRoomKey)
@@ -600,6 +702,16 @@ function MeetingRoomInner() {
                 ? new Date(m.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
                 : "10:00 AM",
               isCurrentUser: m.sender?.displayName === displayName,
+              attachment: m.attachment
+                ? {
+                    id: m.attachment.id,
+                    name: m.attachment.name,
+                    size: m.attachment.size,
+                    type: m.attachment.contentType,
+                    url: m.attachment.url,
+                    isImage: m.attachment.image,
+                  }
+                : undefined,
             }));
             setMessages((prev) => {
               const existingIds = new Set(prev.map((item) => item.id));
@@ -610,6 +722,22 @@ function MeetingRoomInner() {
         })
         .catch(() => {});
     };
+
+    pollApi
+      .listPolls(targetRoomKey)
+      .then((list) => {
+        if (Array.isArray(list)) setPolls(list);
+      })
+      .catch(() => {});
+
+    whiteboardApi
+      .getElements(targetRoomKey)
+      .then((items) => {
+        if (Array.isArray(items) && items.length > 0) {
+          setWhiteboardElements(items);
+        }
+      })
+      .catch(() => {});
 
     // Synchronize participants currently joined from MongoDB
     const syncParticipants = () => {
@@ -851,8 +979,14 @@ function MeetingRoomInner() {
     });
   };
 
-  const handleTogglePanel = (panel: "participants" | "chat" | "info") => {
-    setActivePanel((curr) => (curr === panel ? null : panel));
+  const handleTogglePanel = (panel: "participants" | "chat" | "polls" | "info") => {
+    setActivePanel((curr) => {
+      const next = curr === panel ? null : panel;
+      if (next === "chat") {
+        setUnreadChatCount(0);
+      }
+      return next;
+    });
   };
 
   const handlePin = (id: string) => {
@@ -864,7 +998,7 @@ function MeetingRoomInner() {
     const targetRoomKey = meetingMongoId || roomId;
 
     const optimisticMsg: ChatMessage = {
-      id: `msg-${Date.now()}`,
+      id: `opt-${Date.now()}`,
       senderId: participantId || "user-current",
       senderName: displayName,
       content,
@@ -883,7 +1017,6 @@ function MeetingRoomInner() {
       });
     }
 
-    // If STOMP not connected, fallback to REST API
     if (!sentViaStomp) {
       try {
         await chatApi.sendMessage(
@@ -895,6 +1028,118 @@ function MeetingRoomInner() {
         console.warn("REST chat fallback error:", err);
       }
     }
+  };
+
+  // Upload and broadcast real file attachment in room chat
+  const handleUploadChatFile = async (file: File) => {
+    const targetRoomKey = meetingMongoId || roomId;
+    const saved = await chatApi.uploadAttachment(targetRoomKey, file, {
+      participantId: participantId || undefined,
+      senderName: displayName,
+    });
+    const mapped: ChatMessage = {
+      id: saved.id,
+      senderId: saved.sender?.participantId || participantId || "user-current",
+      senderName: saved.sender?.displayName || displayName,
+      senderAvatar: saved.sender?.avatarUrl,
+      content: saved.content,
+      timestamp: saved.sentAt
+        ? new Date(saved.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        : new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      isCurrentUser: true,
+      attachment: saved.attachment
+        ? {
+            id: saved.attachment.id,
+            name: saved.attachment.name,
+            size: saved.attachment.size,
+            type: saved.attachment.contentType,
+            url: saved.attachment.url,
+            isImage: saved.attachment.image,
+          }
+        : undefined,
+    };
+    setMessages((prev) => (prev.some((m) => m.id === mapped.id) ? prev : [...prev, mapped]));
+    setToastMessage(
+      isVietnamese ? `Đã gửi tệp "${file.name}" vào khung chat` : `Shared "${file.name}" in chat`
+    );
+  };
+
+  // Live Polls handlers
+  const handleCreatePoll = async (payload: {
+    question: string;
+    options: string[];
+    allowMultiple: boolean;
+  }) => {
+    const targetRoomKey = meetingMongoId || roomId;
+    const myId = participantId || clientPeerIdRef.current || "host";
+    const created = await pollApi.createPoll(targetRoomKey, {
+      ...payload,
+      createdById: myId,
+      createdByName: displayName,
+    });
+    setPolls((prev) => (prev.some((p) => p.id === created.id) ? prev : [created, ...prev]));
+  };
+
+  const handleVotePoll = async (pollId: string, optionId: string) => {
+    const targetRoomKey = meetingMongoId || roomId;
+    const myId = participantId || clientPeerIdRef.current || displayName;
+    const updated = await pollApi.vote(targetRoomKey, pollId, myId, [optionId]);
+    setPolls((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+  };
+
+  const handleClosePoll = async (pollId: string) => {
+    const targetRoomKey = meetingMongoId || roomId;
+    const closed = await pollApi.closePoll(targetRoomKey, pollId);
+    setPolls((prev) => prev.map((p) => (p.id === closed.id ? closed : p)));
+  };
+
+  // Collaborative Whiteboard handlers
+  const handleAddWhiteboardElement = (element: WhiteboardElement) => {
+    const myId = participantId || clientPeerIdRef.current || "user-current";
+    setWhiteboardElements((prev) => [...prev, element]);
+    stompServiceRef.current?.sendWhiteboardEvent({
+      type: "ADD",
+      element,
+      senderId: myId,
+      senderName: displayName,
+      timestamp: Date.now(),
+    });
+  };
+
+  const handleUndoWhiteboard = () => {
+    const myId = participantId || clientPeerIdRef.current || "user-current";
+    let targetIndex = -1;
+    for (let i = whiteboardElements.length - 1; i >= 0; i--) {
+      if (whiteboardElements[i].authorId === myId) {
+        targetIndex = i;
+        break;
+      }
+    }
+    if (targetIndex === -1 && whiteboardElements.length > 0) {
+      targetIndex = whiteboardElements.length - 1;
+    }
+    if (targetIndex === -1) return;
+
+    const targetId = whiteboardElements[targetIndex].id;
+    setWhiteboardElements((prev) => prev.filter((el) => el.id !== targetId));
+    stompServiceRef.current?.sendWhiteboardEvent({
+      type: "UNDO",
+      elementId: targetId,
+      senderId: myId,
+      senderName: displayName,
+      timestamp: Date.now(),
+    });
+  };
+
+  const handleClearWhiteboard = () => {
+    const myId = participantId || clientPeerIdRef.current || "user-current";
+    setWhiteboardElements([]);
+    stompServiceRef.current?.sendWhiteboardEvent({
+      type: "CLEAR",
+      senderId: myId,
+      senderName: displayName,
+      timestamp: Date.now(),
+    });
   };
 
   const handleTriggerReaction = (label: string) => {
@@ -1124,15 +1369,15 @@ function MeetingRoomInner() {
   if (roomIssue !== "none") {
     const issueMap = {
       not_found: {
-        title: isVietnamese ? "Phòng này không tồn tại hoặc link đã sai." : "Room not found or invalid link.",
+        title: isVietnamese ? "Phòng này không tồn tại hoặc liên kết đã sai." : "Room not found or invalid link.",
         desc: isVietnamese
-          ? "Kiểm tra lại mã chuyến họp hoặc nhờ người tổ chức gửi lại đường dẫn mới."
+          ? "Kiểm tra lại mã phòng họp hoặc nhờ chủ phòng gửi lại đường dẫn mới."
           : "Double-check the room code or ask the host for an updated link.",
       },
       ended: {
-        title: isVietnamese ? "Phòng họp này đã kết thúc." : "This meeting has ended.",
+        title: isVietnamese ? "Cuộc họp này đã kết thúc." : "This meeting has ended.",
         desc: isVietnamese
-          ? "Chuyến họp đã cập bến và đóng cửa. Bạn có thể mở phòng mới hoặc xem lại lịch sử."
+          ? "Phòng họp đã đóng. Bạn có thể tạo phòng mới hoặc xem lại lịch sử cuộc họp."
           : "The session is closed. You can open a new room or view past meetings.",
       },
       full: {
@@ -1148,37 +1393,37 @@ function MeetingRoomInner() {
           : "Your request to join from the waiting room was declined.",
       },
       locked: {
-        title: isVietnamese ? "Phòng họp này đang được chủ phòng khóa." : "This meeting room is locked.",
+        title: isVietnamese ? "Phòng họp này đang bị khóa." : "This meeting room is locked.",
         desc: isVietnamese
-          ? "Chủ phòng đã tạm khóa cửa phòng và không nhận thêm người mới lúc này."
+          ? "Chủ phòng đã tạm khóa phòng và không nhận thêm người mới lúc này."
           : "The host has locked this room and it is not accepting new entrants right now.",
       },
       kicked: {
         title: isVietnamese ? "Bạn đã được mời rời khỏi phòng họp." : "You were removed from the meeting.",
         desc: isVietnamese
-          ? "Chủ phòng hoặc điều phối viên đã kết thúc phiên tham gia của bạn trong chuyến họp này."
+          ? "Chủ phòng hoặc điều phối viên đã kết thúc phiên tham gia của bạn."
           : "The host or a moderator ended your session in this room.",
       },
     };
     const info = issueMap[roomIssue];
     return (
-      <div className="min-h-screen w-full bg-room text-paper flex flex-col items-center justify-center p-6">
-        <div className="max-w-md w-full bg-room-soft border border-paper/15 rounded-sm p-8 space-y-5 shadow-hard-room">
-          <span className="inline-block font-mono text-[11px] uppercase tracking-wider px-2 py-0.5 border border-danger/60 bg-danger/20 text-paper rounded-sm">
-            CHUYẾN {roomId.toUpperCase()}
+      <div className="min-h-screen w-full bg-room text-white flex flex-col items-center justify-center p-6">
+        <div className="max-w-md w-full bg-room-soft border border-white/12 rounded-2xl p-8 space-y-5 shadow-2xl">
+          <span className="inline-block font-mono text-xs px-2.5 py-1 rounded-md bg-danger/20 text-danger border border-danger/30">
+            {roomId}
           </span>
-          <h1 className="font-editorial text-2xl font-medium text-paper leading-snug">
+          <h1 className="text-xl font-bold text-white leading-snug">
             {info.title}
           </h1>
-          <p className="text-xs text-paper/70 leading-relaxed">{info.desc}</p>
+          <p className="text-sm text-white/65 leading-relaxed">{info.desc}</p>
           <div className="flex items-center gap-3 pt-2">
             <Button variant="accent" onClick={() => router.push("/meetings")} className="flex-1 text-xs">
-              {isVietnamese ? "Về bảng giờ họp" : "Back to timetable"}
+              {isVietnamese ? "Về danh sách họp" : "Back to meetings"}
             </Button>
             <Button
               variant="outline"
               onClick={() => router.push("/join")}
-              className="flex-1 text-xs bg-room text-paper border-paper/30 hover:bg-room-soft"
+              className="flex-1 text-xs bg-white/8 text-white border-white/15 hover:bg-white/15 shadow-none"
             >
               {isVietnamese ? "Nhập mã khác" : "Enter another code"}
             </Button>
@@ -1191,30 +1436,30 @@ function MeetingRoomInner() {
   // Waiting Room View for Attendees waiting for Host approval
   if (isInWaitingRoom) {
     return (
-      <div className="min-h-screen w-full bg-room text-paper flex flex-col items-center justify-center p-6 relative overflow-hidden">
-        <div className="max-w-md w-full bg-room-soft border border-paper/15 rounded-sm p-8 flex flex-col items-center text-center space-y-6 relative z-10 shadow-hard-room">
-          <div className="w-12 h-12 rounded-sm bg-accent/15 border border-accent flex items-center justify-center">
-            <span className="w-3 h-3 rounded-full bg-accent animate-led-breathe" />
+      <div className="min-h-screen w-full bg-room text-white flex flex-col items-center justify-center p-6 relative overflow-hidden">
+        <div className="max-w-md w-full bg-room-soft border border-white/12 rounded-2xl p-8 flex flex-col items-center text-center space-y-6 relative z-10 shadow-2xl">
+          <div className="w-12 h-12 rounded-full bg-accent/20 border border-accent/40 flex items-center justify-center">
+            <span className="w-3 h-3 rounded-full bg-accent animate-pulse" />
           </div>
 
-          <div className="space-y-1.5">
-            <h2 className="font-editorial text-2xl font-medium text-paper tracking-tight">{meetingTitle}</h2>
-            <p className="font-mono text-xs text-paper/65 uppercase tracking-wider">CHUYẾN {roomId.toUpperCase()}</p>
+          <div className="space-y-1">
+            <h2 className="text-xl font-bold text-white tracking-tight">{meetingTitle}</h2>
+            <p className="font-mono text-xs text-white/55">{roomId}</p>
           </div>
 
-          <div className="p-4 rounded-sm bg-room border border-paper/15 w-full space-y-2 text-left">
-            <p className="text-xs font-semibold text-paper">
+          <div className="p-4 rounded-xl bg-room border border-white/10 w-full space-y-1.5 text-left">
+            <p className="text-xs font-semibold text-white">
               {isVietnamese ? "Vui lòng đợi trong phòng chờ" : "Please wait in the waiting room"}
             </p>
-            <p className="text-xs text-paper/70 leading-relaxed">
+            <p className="text-xs text-white/65 leading-relaxed">
               {isVietnamese
-                ? "Chủ phòng (Host) đã bật chế độ phòng chờ. Bạn sẽ được tự động đưa vào cuộc họp ngay khi được duyệt..."
+                ? "Chủ phòng đã bật chế độ phòng chờ. Bạn sẽ được tự động đưa vào cuộc họp ngay khi được duyệt..."
                 : "The host has enabled the waiting room. You will automatically join as soon as you are admitted..."}
             </p>
           </div>
 
           {/* User Self Camera Preview while waiting */}
-          <div className="w-56 h-36 rounded-sm bg-room overflow-hidden relative border border-paper/20 flex items-center justify-center">
+          <div className="w-56 h-36 rounded-xl bg-room overflow-hidden relative border border-white/15 flex items-center justify-center">
             {localStream && !isCameraOff ? (
               <video
                 ref={(el) => {
@@ -1226,7 +1471,7 @@ function MeetingRoomInner() {
                 className="w-full h-full object-cover -scale-x-100"
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center font-mono text-xs text-paper/60">
+              <div className="w-full h-full flex items-center justify-center text-xs text-white/55">
                 {isVietnamese ? "Camera đã tắt" : "Camera off"}
               </div>
             )}
@@ -1236,14 +1481,14 @@ function MeetingRoomInner() {
             <Button
               onClick={handleToggleMic}
               variant="outline"
-              className="flex-1 bg-room border-paper/25 text-paper hover:bg-room-soft text-xs h-10"
+              className="flex-1 bg-white/8 border-white/15 text-white hover:bg-white/15 text-xs h-10 shadow-none"
             >
               {isMuted ? (isVietnamese ? "Bật Mic" : "Unmute") : (isVietnamese ? "Tắt Mic" : "Mute")}
             </Button>
             <Button
               onClick={handleToggleCamera}
               variant="outline"
-              className="flex-1 bg-room border-paper/25 text-paper hover:bg-room-soft text-xs h-10"
+              className="flex-1 bg-white/8 border-white/15 text-white hover:bg-white/15 text-xs h-10 shadow-none"
             >
               {isCameraOff ? (isVietnamese ? "Bật Cam" : "Start Cam") : (isVietnamese ? "Tắt Cam" : "Stop Cam")}
             </Button>
@@ -1254,7 +1499,7 @@ function MeetingRoomInner() {
             variant="destructive"
             className="w-full text-xs font-medium h-10"
           >
-            {isVietnamese ? "Rời khỏi phòng chờ" : "Leave Waiting Room"}
+            {isVietnamese ? "Rời khỏi phòng chờ" : "Leave waiting room"}
           </Button>
         </div>
       </div>
@@ -1262,7 +1507,7 @@ function MeetingRoomInner() {
   }
 
   return (
-    <div className="room-surface flex flex-col h-screen w-full bg-room text-paper overflow-hidden select-none relative">
+    <div className="room-surface flex flex-col h-screen w-full bg-room text-white overflow-hidden select-none relative">
       {/* Top Header */}
       <MeetingHeader
         meetingTitle={meetingTitle}
@@ -1283,18 +1528,36 @@ function MeetingRoomInner() {
 
       {/* Main Conference Content & Right Collapsible Panels */}
       <div className="flex-1 flex min-h-0 overflow-hidden relative">
-        {/* Main Video Area with Real Webcam & Screen streams */}
-        <VideoGrid
-          participants={participants}
-          layoutMode={layoutMode}
-          pinnedId={pinnedId}
-          onPin={handlePin}
-          isScreenSharing={isScreenSharing}
-          screenSharerName={displayName}
-          localStream={localStream}
-          screenStream={screenStream}
-          remoteStreams={remoteStreams}
-        />
+        {/* Main Video Area (kept mounted with sr-only while whiteboard is open so WebRTC audio never stops!) */}
+        <div className={isWhiteboardOpen ? "sr-only" : "flex-1 flex min-w-0 min-h-0"}>
+          <VideoGrid
+            participants={participants}
+            layoutMode={layoutMode}
+            pinnedId={pinnedId}
+            onPin={handlePin}
+            isScreenSharing={isScreenSharing}
+            screenSharerName={displayName}
+            localStream={localStream}
+            screenStream={screenStream}
+            remoteStreams={remoteStreams}
+          />
+        </div>
+
+        {/* Collaborative Whiteboard Workspace */}
+        {isWhiteboardOpen && (
+          <MeetingWhiteboard
+            roomId={roomId}
+            meetingTitle={meetingTitle}
+            elements={whiteboardElements}
+            currentUserId={participantId || clientPeerId || "user-current"}
+            currentUserName={displayName}
+            lastAuthorNotice={whiteboardNotice}
+            onAddElement={handleAddWhiteboardElement}
+            onUndo={handleUndoWhiteboard}
+            onClear={handleClearWhiteboard}
+            onClose={() => setIsWhiteboardOpen(false)}
+          />
+        )}
 
         {/* Right Collapsible Panel */}
         {activePanel === "participants" && (
@@ -1315,8 +1578,21 @@ function MeetingRoomInner() {
           <MeetingChatPanel
             messages={messages}
             onSendMessage={handleSendMessage}
+            onUploadFile={handleUploadChatFile}
             onClose={() => setActivePanel(null)}
             stompConnected={stompConnected}
+          />
+        )}
+
+        {activePanel === "polls" && (
+          <MeetingPollsPanel
+            polls={polls}
+            currentVoterId={participantId || clientPeerId || displayName}
+            canModerate={isHost}
+            onCreatePoll={handleCreatePoll}
+            onVote={handleVotePoll}
+            onClosePoll={handleClosePoll}
+            onClose={() => setActivePanel(null)}
           />
         )}
 
@@ -1339,12 +1615,15 @@ function MeetingRoomInner() {
         onToggleCamera={handleToggleCamera}
         isScreenSharing={isScreenSharing}
         onToggleScreenShare={handleToggleScreenShare}
+        isWhiteboardOpen={isWhiteboardOpen}
+        onToggleWhiteboard={() => setIsWhiteboardOpen((open) => !open)}
         isHandRaised={isHandRaised}
         onToggleHand={handleToggleHand}
         activePanel={activePanel}
         onTogglePanel={handleTogglePanel}
         participantCount={participants.length}
-        unreadChatCount={activePanel !== "chat" ? 2 : 0}
+        unreadChatCount={unreadChatCount}
+        activePollsCount={polls.filter((p) => !p.closed).length}
         onTriggerReaction={handleTriggerReaction}
         onLeaveMeeting={handleLeaveMeeting}
         isRecording={isRecording}
@@ -1356,15 +1635,15 @@ function MeetingRoomInner() {
       {networkStatus !== "ok" && (
         <div
           role="status"
-          className={`absolute top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-sm border font-mono text-xs flex items-center gap-2 shadow-hard-room ${
+          className={`absolute top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full border text-xs font-medium flex items-center gap-2 shadow-lg ${
             networkStatus === "reconnecting"
-              ? "bg-room-soft border-accent text-paper"
-              : "bg-room-soft border-moss text-paper"
+              ? "bg-room-soft border-accent/60 text-white"
+              : "bg-room-soft border-moss/60 text-white"
           }`}
         >
           <span
             className={`w-2 h-2 rounded-full ${
-              networkStatus === "reconnecting" ? "bg-accent animate-led-breathe" : "bg-moss"
+              networkStatus === "reconnecting" ? "bg-accent animate-pulse" : "bg-moss"
             }`}
           />
           <span>
@@ -1381,7 +1660,7 @@ function MeetingRoomInner() {
 
       {/* Floating Status Notification Toast */}
       {toastMessage && networkStatus === "ok" && (
-        <div className="bg-room-soft border border-paper/20 absolute top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-sm text-paper text-xs flex items-center gap-2.5 shadow-hard-room">
+        <div className="bg-room-soft border border-white/15 absolute top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-white text-xs flex items-center gap-2 shadow-lg">
           <span className="w-2 h-2 rounded-full bg-moss" />
           <span className="font-medium">{toastMessage}</span>
         </div>
@@ -1389,11 +1668,11 @@ function MeetingRoomInner() {
 
       {/* Device Notice Pill when Hardware Blocked/Unavailable */}
       {mediaError && (
-        <div className="bg-room-soft border border-danger/60 absolute bottom-22 left-4 z-40 max-w-sm px-3.5 py-2.5 rounded-sm text-paper text-xs shadow-hard-room">
-          <span className="font-mono text-[10px] uppercase tracking-wider text-accent block mb-0.5">
-            {isVietnamese ? "Thiết bị âm thanh / hình ảnh" : "Audio / Video Notice"}
+        <div className="bg-room-soft border border-danger/50 absolute bottom-22 left-4 z-40 max-w-sm px-4 py-3 rounded-xl text-white text-xs shadow-lg">
+          <span className="text-[11px] font-semibold text-danger block mb-0.5">
+            {isVietnamese ? "Thiết bị âm thanh / hình ảnh" : "Audio / Video notice"}
           </span>
-          <p className="text-paper/85 leading-relaxed">{mediaError}</p>
+          <p className="text-white/80 leading-relaxed">{mediaError}</p>
         </div>
       )}
     </div>
@@ -1404,10 +1683,10 @@ export default function MeetingRoomPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="flex items-center justify-center h-screen bg-room text-paper">
+        <div className="flex items-center justify-center h-screen bg-room text-white">
           <div className="flex flex-col items-center gap-3">
-            <span className="w-2.5 h-2.5 rounded-full bg-accent animate-led-breathe" />
-            <span className="font-mono text-xs text-paper/75 uppercase tracking-wider">
+            <span className="w-2.5 h-2.5 rounded-full bg-accent animate-pulse" />
+            <span className="text-xs text-white/70">
               Đang khởi tạo phòng họp...
             </span>
           </div>

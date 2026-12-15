@@ -37,6 +37,15 @@ export interface Meeting {
   recordingUrl?: string;
 }
 
+export interface ChatAttachment {
+  id?: string;
+  name: string;
+  size: string;
+  type: string;
+  url?: string;
+  isImage?: boolean;
+}
+
 export interface ChatMessage {
   id: string;
   senderId: string;
@@ -45,16 +54,79 @@ export interface ChatMessage {
   content: string;
   timestamp: string;
   isCurrentUser: boolean;
-  attachment?: {
-    name: string;
-    size: string;
-    type: string;
-  };
+  attachment?: ChatAttachment;
   reactions?: {
     type: string;
     count: number;
     userReacted?: boolean;
   }[];
+}
+
+export interface PollOptionItem {
+  id: string;
+  text: string;
+  votes: number;
+  voterIds: string[];
+}
+
+export interface PollItem {
+  id: string;
+  meetingId: string;
+  question: string;
+  allowMultiple: boolean;
+  closed: boolean;
+  createdById: string;
+  createdByName: string;
+  createdAt: string;
+  closedAt?: string | null;
+  totalVotes: number;
+  totalVoters: number;
+  options: PollOptionItem[];
+}
+
+export interface PollEventMessage {
+  type: "CREATED" | "UPDATED" | "CLOSED";
+  poll: PollItem;
+}
+
+export type WhiteboardTool =
+  | "pen"
+  | "highlighter"
+  | "line"
+  | "arrow"
+  | "rect"
+  | "ellipse"
+  | "note"
+  | "eraser";
+
+export interface WhiteboardPoint {
+  x: number;
+  y: number;
+}
+
+export interface WhiteboardElement {
+  id: string;
+  type: WhiteboardTool;
+  color: string;
+  strokeWidth: number;
+  points?: WhiteboardPoint[];
+  x?: number;
+  y?: number;
+  x2?: number;
+  y2?: number;
+  text?: string;
+  authorId: string;
+  authorName: string;
+  createdAt: number;
+}
+
+export interface WhiteboardEventMessage {
+  type: "ADD" | "UNDO" | "CLEAR";
+  element?: WhiteboardElement;
+  elementId?: string;
+  senderId: string;
+  senderName: string;
+  timestamp?: number;
 }
 
 export interface Recording {
@@ -89,4 +161,3 @@ export interface NotificationItem {
   read: boolean;
   type: "meeting_invite" | "message" | "reminder" | "recording_ready";
 }
-

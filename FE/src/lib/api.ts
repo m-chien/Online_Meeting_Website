@@ -88,6 +88,16 @@ export interface ApiParticipant {
   leftAt?: string;
 }
 
+export interface ApiChatAttachment {
+  id: string;
+  name: string;
+  size: string;
+  sizeBytes: number;
+  contentType: string;
+  url: string;
+  image: boolean;
+}
+
 export interface ApiChatMessage {
   id: string;
   meetingId: string;
@@ -97,8 +107,17 @@ export interface ApiChatMessage {
     avatarUrl?: string;
   };
   content: string;
-  messageType: "TEXT" | "SYSTEM" | "ACTION";
+  messageType: "TEXT" | "SYSTEM" | "ACTION" | "FILE";
+  attachment?: ApiChatAttachment | null;
   sentAt: string;
+}
+
+export function resolveAttachmentUrl(rawUrl?: string, download = false): string {
+  if (!rawUrl) return "";
+  const base = getApiBaseUrl().replace(/\/api\/v1\/?$/, "");
+  const full = /^https?:\/\//i.test(rawUrl) ? rawUrl : `${base}${rawUrl}`;
+  if (!download) return full;
+  return full.includes("?") ? `${full}&download=true` : `${full}?download=true`;
 }
 
 export interface CreateInstantMeetingPayload {
@@ -212,6 +231,8 @@ function isPublicGuestEndpoint(endpoint: string, method = "GET"): boolean {
     (endpoint.includes("/join") ||
       endpoint.includes("/participants/leave") ||
       endpoint.includes("/messages") ||
+      endpoint.includes("/polls") ||
+      endpoint.includes("/whiteboard") ||
       endpoint.includes("/webrtc/"))
   ) {
     return true;
@@ -422,10 +443,113 @@ export const chatApi = {
   },
 
   sendMessage: async (meetingId: string, participantId: string, content: string, messageType = "TEXT"): Promise<ApiChatMessage> => {
-    return request<ApiChatMessage>(`/meetings/${meetingId}/messages?participantId=${participantId}`, {
+    const qs = participantId ? `?participantId=${encodeURIComponent(participantId)}` : "";
+    return request<ApiChatMessage>(`/meetings/${meetingId}/messages${qs}`, {
       method: "POST",
       body: JSON.stringify({ content, messageType }),
     });
+  },
+
+  uploadAttachment: async (
+    meetingId: string,
+    file: File,
+    options?: { participantId?: string; senderName?: string; caption?: string }
+  ): Promise<ApiChatMessage> => {
+    const token = getStoredToken();
+    const formData = new FormData();
+    formData.append("file", file);
+    if (options?.participantId) formData.append("participantId", options.participantId);
+    if (options?.senderName) formData.append("senderName", options.senderName);
+    if (options?.caption) formData.append("caption", options.caption);
+
+    const headers: Record<string, string> = {};
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+
+    const res = await fetch(`${getApiBaseUrl()}/meetings/${encodeURIComponent(meetingId)}/messages/upload`, {
+      method: "POST",
+      headers,
+      body: formData,
+      credentials: "include",
+    });
+
+    if (!res.ok) {
+      let msg = `Tải tệp thất bại (${res.status})`;
+      try {
+        const errJson = await res.json();
+        msg = errJson.message || msg;
+      } catch {}
+      throw new Error(msg);
+    }
+
+    const json: ApiResponse<ApiChatMessage> = await res.json();
+    return json.data;
+  },
+};
+
+// 3b. Live Polls API
+export const pollApi = {
+  listPolls: async (meetingId: string): Promise<import("@/types").PollItem[]> => {
+    return request<import("@/types").PollItem[]>(`/meetings/${encodeURIComponent(meetingId)}/polls`);
+  },
+
+  createPoll: async (
+    meetingId: string,
+    payload: {
+      question: string;
+      options: string[];
+      allowMultiple?: boolean;
+      createdById?: string;
+      createdByName?: string;
+    }
+  ): Promise<import("@/types").PollItem> => {
+    return request<import("@/types").PollItem>(`/meetings/${encodeURIComponent(meetingId)}/polls`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  vote: async (
+    meetingId: string,
+    pollId: string,
+    voterId: string,
+    optionIds: string[]
+  ): Promise<import("@/types").PollItem> => {
+    return request<import("@/types").PollItem>(
+      `/meetings/${encodeURIComponent(meetingId)}/polls/${encodeURIComponent(pollId)}/vote`,
+      {
+        method: "POST",
+        body: JSON.stringify({ voterId, optionIds }),
+      }
+    );
+  },
+
+  closePoll: async (meetingId: string, pollId: string): Promise<import("@/types").PollItem> => {
+    return request<import("@/types").PollItem>(
+      `/meetings/${encodeURIComponent(meetingId)}/polls/${encodeURIComponent(pollId)}/close`,
+      { method: "POST" }
+    );
+  },
+};
+
+// 3c. Collaborative Whiteboard API
+export const whiteboardApi = {
+  getElements: async (meetingId: string): Promise<import("@/types").WhiteboardElement[]> => {
+    return request<import("@/types").WhiteboardElement[]>(
+      `/meetings/${encodeURIComponent(meetingId)}/whiteboard`
+    );
+  },
+
+  sendEvent: async (
+    meetingId: string,
+    event: import("@/types").WhiteboardEventMessage
+  ): Promise<import("@/types").WhiteboardEventMessage> => {
+    return request<import("@/types").WhiteboardEventMessage>(
+      `/meetings/${encodeURIComponent(meetingId)}/whiteboard/events`,
+      {
+        method: "POST",
+        body: JSON.stringify(event),
+      }
+    );
   },
 };
 

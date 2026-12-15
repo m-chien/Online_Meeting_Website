@@ -70,6 +70,12 @@ public class SecurityConfig {
                                 "/api/v1/meetings/*/participants/join",
                                 "/api/v1/meetings/*/participants/leave",
                                 "/api/v1/meetings/*/messages",
+                                "/api/v1/meetings/*/messages/**",
+                                "/api/v1/meetings/attachments/**",
+                                "/api/v1/meetings/*/polls",
+                                "/api/v1/meetings/*/polls/**",
+                                "/api/v1/meetings/*/whiteboard",
+                                "/api/v1/meetings/*/whiteboard/**",
                                 "/api/v1/meetings/*/webrtc/**"
                         ).permitAll()
                         .requestMatchers("/api/v1/recordings/**").permitAll()

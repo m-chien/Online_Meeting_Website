@@ -2,25 +2,28 @@
 
 import { Client, IMessage, StompSubscription } from "@stomp/stompjs";
 import { WebRTCSignal } from "./webrtc";
-import { getApiBaseUrl } from "./api";
+import { getApiBaseUrl, ApiChatAttachment } from "./api";
+import type { PollEventMessage, WhiteboardEventMessage } from "@/types";
 
 export interface StompChatPayload {
   content: string;
   participantId?: string;
-  messageType?: "TEXT" | "EMOJI" | "CODE" | "SYSTEM";
+  messageType?: "TEXT" | "EMOJI" | "CODE" | "SYSTEM" | "FILE";
 }
 
 export interface StompChatMessageResponse {
   id: string;
   meetingId: string;
   sender?: {
-    id: string;
+    id?: string;
+    participantId?: string;
     displayName: string;
-    role: string;
+    role?: string;
     avatarUrl?: string;
   };
   content: string;
   messageType: string;
+  attachment?: ApiChatAttachment | null;
   sentAt: string;
 }
 
@@ -33,11 +36,15 @@ export class MeetingStompService {
   private client: Client | null = null;
   private chatSubscription: StompSubscription | null = null;
   private webrtcSubscription: StompSubscription | null = null;
+  private pollSubscription: StompSubscription | null = null;
+  private whiteboardSubscription: StompSubscription | null = null;
   private isConnected = false;
   private meetingId: string;
   private onMessageReceived: (message: StompChatMessageResponse) => void;
   private onStatusChange?: (connected: boolean) => void;
   private onSignalReceived?: (signal: WebRTCSignal) => void;
+  private onPollEventReceived?: (event: PollEventMessage) => void;
+  private onWhiteboardEventReceived?: (event: WhiteboardEventMessage) => void;
   private httpPollTimer: ReturnType<typeof setInterval> | null = null;
   private lastSignalSeq = 0;
   private httpFallbackActive = false;
@@ -50,12 +57,16 @@ export class MeetingStompService {
     meetingId: string,
     onMessageReceived: (message: StompChatMessageResponse) => void,
     onStatusChange?: (connected: boolean) => void,
-    onSignalReceived?: (signal: WebRTCSignal) => void
+    onSignalReceived?: (signal: WebRTCSignal) => void,
+    onPollEventReceived?: (event: PollEventMessage) => void,
+    onWhiteboardEventReceived?: (event: WhiteboardEventMessage) => void
   ) {
     this.meetingId = meetingId;
     this.onMessageReceived = onMessageReceived;
     this.onStatusChange = onStatusChange;
     this.onSignalReceived = onSignalReceived;
+    this.onPollEventReceived = onPollEventReceived;
+    this.onWhiteboardEventReceived = onWhiteboardEventReceived;
   }
 
   public connect(authToken?: string) {
@@ -119,6 +130,32 @@ export class MeetingStompService {
               console.warn("Failed to parse WebRTC signal", err);
             }
           }) || null;
+
+        if (this.onPollEventReceived) {
+          const pollTopic = `/topic/meetings/${this.meetingId}/polls`;
+          this.pollSubscription =
+            this.client?.subscribe(pollTopic, (msg: IMessage) => {
+              try {
+                const event: PollEventMessage = JSON.parse(msg.body);
+                this.onPollEventReceived?.(event);
+              } catch (err) {
+                console.warn("Failed to parse STOMP poll event", err);
+              }
+            }) || null;
+        }
+
+        if (this.onWhiteboardEventReceived) {
+          const wbTopic = `/topic/meetings/${this.meetingId}/whiteboard`;
+          this.whiteboardSubscription =
+            this.client?.subscribe(wbTopic, (msg: IMessage) => {
+              try {
+                const event: WhiteboardEventMessage = JSON.parse(msg.body);
+                this.onWhiteboardEventReceived?.(event);
+              } catch (err) {
+                console.warn("Failed to parse STOMP whiteboard event", err);
+              }
+            }) || null;
+        }
       },
       onDisconnect: () => {
         this.isConnected = false;
@@ -163,7 +200,6 @@ export class MeetingStompService {
 
     const poll = async () => {
       if (!this.httpFallbackActive) return;
-      // Only rely on HTTP poll once initial baseline is set when WebSocket STOMP isn't connected
       if (this.initialPollDone && this.isConnected) return;
 
       try {
@@ -175,7 +211,6 @@ export class MeetingStompService {
         const items: HttpSignalEnvelope[] = json?.data || [];
 
         if (!this.initialPollDone) {
-          // Advance past stale historical offers/answers before this tab joined
           for (const env of items) {
             if (env.seq > this.lastSignalSeq) {
               this.lastSignalSeq = env.seq;
@@ -238,11 +273,28 @@ export class MeetingStompService {
       return true;
     }
 
-    // Fallback HTTP relay through Next.js rewrite (/api/v1/*) when STOMP WS cannot upgrade (e.g. ngrok single-port)
     fetch(`${getApiBaseUrl()}/meetings/${encodeURIComponent(this.meetingId)}/webrtc/signal`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(signal),
+    }).catch(() => {});
+    return true;
+  }
+
+  public sendWhiteboardEvent(event: WhiteboardEventMessage) {
+    if (this.client && this.isConnected) {
+      const destination = `/app/meetings/${this.meetingId}/whiteboard.event`;
+      this.client.publish({
+        destination,
+        body: JSON.stringify(event),
+      });
+      return true;
+    }
+
+    fetch(`${getApiBaseUrl()}/meetings/${encodeURIComponent(this.meetingId)}/whiteboard/events`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(event),
     }).catch(() => {});
     return true;
   }
@@ -260,6 +312,14 @@ export class MeetingStompService {
     if (this.webrtcSubscription) {
       this.webrtcSubscription.unsubscribe();
       this.webrtcSubscription = null;
+    }
+    if (this.pollSubscription) {
+      this.pollSubscription.unsubscribe();
+      this.pollSubscription = null;
+    }
+    if (this.whiteboardSubscription) {
+      this.whiteboardSubscription.unsubscribe();
+      this.whiteboardSubscription = null;
     }
     if (this.client) {
       this.client.deactivate();

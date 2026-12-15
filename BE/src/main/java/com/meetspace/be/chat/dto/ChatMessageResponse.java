@@ -20,6 +20,7 @@ public class ChatMessageResponse {
     private SenderSummary sender;
     private String content;
     private MessageType messageType;
+    private AttachmentSummary attachment;
     private Instant sentAt;
 
     @Data
@@ -30,6 +31,28 @@ public class ChatMessageResponse {
         private String participantId;
         private String displayName;
         private String avatarUrl;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class AttachmentSummary {
+        private String id;
+        private String name;
+        private String size;
+        private long sizeBytes;
+        private String contentType;
+        private String url;
+        private boolean image;
+    }
+
+    private static String formatFileSize(final long bytes) {
+        if (bytes < 1024) return bytes + " B";
+        final double kb = bytes / 1024.0;
+        if (kb < 1024) return String.format("%.1f KB", kb);
+        final double mb = kb / 1024.0;
+        return String.format("%.1f MB", mb);
     }
 
     public static ChatMessageResponse fromEntity(final MeetingMessage message) {
@@ -49,12 +72,28 @@ public class ChatMessageResponse {
                     .build();
         }
 
+        AttachmentSummary attachmentSummary = null;
+        if (message.getAttachment() != null) {
+            final MeetingMessage.AttachmentMetadata meta = message.getAttachment();
+            final String ct = meta.getContentType() != null ? meta.getContentType() : "application/octet-stream";
+            attachmentSummary = AttachmentSummary.builder()
+                    .id(message.getId())
+                    .name(meta.getFileName())
+                    .size(formatFileSize(meta.getFileSizeBytes()))
+                    .sizeBytes(meta.getFileSizeBytes())
+                    .contentType(ct)
+                    .url("/api/v1/meetings/attachments/" + message.getId())
+                    .image(ct.startsWith("image/"))
+                    .build();
+        }
+
         return ChatMessageResponse.builder()
                 .id(message.getId())
                 .meetingId(message.getMeeting() != null ? message.getMeeting().getId() : null)
                 .sender(senderSummary)
                 .content(message.getContent())
                 .messageType(message.getMessageType())
+                .attachment(attachmentSummary)
                 .sentAt(message.getSentAt())
                 .build();
     }

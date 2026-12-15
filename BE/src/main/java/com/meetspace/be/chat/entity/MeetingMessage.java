@@ -34,6 +34,8 @@ public class MeetingMessage {
     @Builder.Default
     private MessageType messageType = MessageType.TEXT;
 
+    private AttachmentMetadata attachment;
+
     @Indexed
     @CreatedDate
     @Builder.Default
@@ -42,4 +44,16 @@ public class MeetingMessage {
     private Instant editedAt;
 
     private Instant deletedAt;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class AttachmentMetadata {
+        private String fileName;
+        private String storedFileName;
+        private String filePath;
+        private String contentType;
+        private long fileSizeBytes;
+    }
 }

@@ -13,6 +13,8 @@ import {
   PhoneOff,
   Volume2,
   ThumbsUp,
+  PenTool,
+  BarChart3,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -37,12 +39,15 @@ interface MeetingControlsProps {
   onToggleCamera: () => void;
   isScreenSharing: boolean;
   onToggleScreenShare: () => void;
+  isWhiteboardOpen?: boolean;
+  onToggleWhiteboard?: () => void;
   isHandRaised: boolean;
   onToggleHand: () => void;
-  activePanel: "participants" | "chat" | "info" | null;
-  onTogglePanel: (panel: "participants" | "chat" | "info") => void;
+  activePanel: "participants" | "chat" | "polls" | "info" | null;
+  onTogglePanel: (panel: "participants" | "chat" | "polls" | "info") => void;
   participantCount: number;
   unreadChatCount: number;
+  activePollsCount?: number;
   onTriggerReaction: (label: string) => void;
   onLeaveMeeting: () => void;
   isRecording?: boolean;
@@ -57,12 +62,15 @@ export function MeetingControls({
   onToggleCamera,
   isScreenSharing,
   onToggleScreenShare,
+  isWhiteboardOpen = false,
+  onToggleWhiteboard,
   isHandRaised,
   onToggleHand,
   activePanel,
   onTogglePanel,
   participantCount,
   unreadChatCount,
+  activePollsCount = 0,
   onTriggerReaction,
   onLeaveMeeting,
   isRecording,
@@ -78,32 +86,32 @@ export function MeetingControls({
 
   return (
     <>
-      <div className="px-4 sm:px-6 py-3 bg-room border-t border-paper/15 flex items-center justify-between shrink-0 select-none z-20">
-        {/* Left Side audio device badge */}
+      <div className="px-4 sm:px-6 py-3 bg-room border-t border-white/10 flex items-center justify-between shrink-0 select-none z-20">
+        {/* Left Audio Indicator */}
         <div className="hidden lg:flex items-center gap-2 w-56">
-          <div className="flex items-center gap-2 px-3 py-2 rounded-sm bg-room-soft border border-paper/15 font-mono text-[11px] uppercase tracking-wider text-paper/75">
-            <Volume2 className="w-3.5 h-3.5 text-moss shrink-0" strokeWidth={1.5} />
-            <span className="truncate">{isVietnamese ? "Loa mặc định" : "Default Speaker"}</span>
+          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/6 border border-white/10 text-xs text-white/70">
+            <Volume2 className="w-3.5 h-3.5 text-moss shrink-0" />
+            <span className="truncate">{isVietnamese ? "Loa mặc định" : "Default speaker"}</span>
           </div>
         </div>
 
-        {/* Center Tactile Controls Bar */}
-        <div className="mx-auto flex items-center justify-center gap-2 sm:gap-2.5 bg-room-soft border border-paper/15 px-3 py-2 rounded-sm shadow-hard-room">
+        {/* Center Call Control Dock */}
+        <div className="mx-auto flex items-center justify-center gap-2 sm:gap-2.5 bg-room-soft/95 backdrop-blur-md border border-white/15 px-3.5 py-2 rounded-full shadow-[0_14px_38px_-8px_rgba(0,0,0,0.7)]">
           {/* Microphone */}
           <button
             type="button"
             onClick={onToggleMic}
             title={isMuted ? t.micOn : t.micOff}
-            className={`editorial-focus flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-sm border transition-colors cursor-pointer ${
+            className={`flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full transition-all cursor-pointer ${
               isMuted
-                ? "bg-danger text-accent-ink border-ink"
-                : "bg-room text-paper border-paper/20 hover:border-paper/45"
+                ? "studio-btn-live text-white"
+                : "bg-white/12 text-white hover:bg-white/22"
             }`}
           >
             {isMuted ? (
-              <MicOff className="w-[18px] h-[18px]" strokeWidth={1.5} />
+              <MicOff className="w-[18px] h-[18px]" />
             ) : (
-              <Mic className="w-[18px] h-[18px] text-moss" strokeWidth={1.5} />
+              <Mic className="w-[18px] h-[18px]" />
             )}
           </button>
 
@@ -112,16 +120,16 @@ export function MeetingControls({
             type="button"
             onClick={onToggleCamera}
             title={isCameraOff ? t.cameraOn : t.cameraOff}
-            className={`editorial-focus flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-sm border transition-colors cursor-pointer ${
+            className={`flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full transition-all cursor-pointer ${
               isCameraOff
-                ? "bg-danger text-accent-ink border-ink"
-                : "bg-room text-paper border-paper/20 hover:border-paper/45"
+                ? "studio-btn-live text-white"
+                : "bg-white/12 text-white hover:bg-white/22"
             }`}
           >
             {isCameraOff ? (
-              <VideoOff className="w-[18px] h-[18px]" strokeWidth={1.5} />
+              <VideoOff className="w-[18px] h-[18px]" />
             ) : (
-              <Video className="w-[18px] h-[18px] text-paper" strokeWidth={1.5} />
+              <Video className="w-[18px] h-[18px]" />
             )}
           </button>
 
@@ -130,13 +138,13 @@ export function MeetingControls({
             type="button"
             onClick={onToggleScreenShare}
             title={isScreenSharing ? t.stopShare : t.shareScreen}
-            className={`editorial-focus flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-sm border transition-colors cursor-pointer ${
+            className={`flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full transition-colors cursor-pointer ${
               isScreenSharing
-                ? "bg-accent text-accent-ink border-ink"
-                : "bg-room text-paper/80 border-paper/20 hover:text-paper hover:border-paper/45"
+                ? "bg-accent text-white"
+                : "bg-white/10 text-white/85 hover:bg-white/20 hover:text-white"
             }`}
           >
-            <Share2 className="w-[18px] h-[18px]" strokeWidth={1.5} />
+            <Share2 className="w-[18px] h-[18px]" />
           </button>
 
           {/* Raise Hand */}
@@ -144,43 +152,67 @@ export function MeetingControls({
             type="button"
             onClick={onToggleHand}
             title={isHandRaised ? t.lowerHand : t.raiseHand}
-            className={`editorial-focus flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-sm border transition-colors cursor-pointer ${
+            className={`flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full transition-colors cursor-pointer ${
               isHandRaised
-                ? "bg-accent text-accent-ink border-ink"
-                : "bg-room text-paper/80 border-paper/20 hover:text-paper hover:border-paper/45"
+                ? "bg-accent text-white"
+                : "bg-white/10 text-white/85 hover:bg-white/20 hover:text-white"
             }`}
           >
-            <Hand className="w-[18px] h-[18px]" strokeWidth={1.5} />
+            <Hand className="w-[18px] h-[18px]" />
           </button>
 
-          {/* Text Signals Dropdown (no emoji) */}
+          {/* Quick Reactions */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                title={isVietnamese ? "Gửi tín hiệu nhanh" : "Quick signal"}
-                className="editorial-focus flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-sm bg-room text-paper/80 hover:text-paper border border-paper/20 hover:border-paper/45 transition-colors cursor-pointer"
+                title={isVietnamese ? "Phản hồi nhanh" : "Quick reactions"}
+                className="flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white/10 text-white/85 hover:bg-white/20 hover:text-white transition-colors cursor-pointer"
               >
-                <ThumbsUp className="w-[18px] h-[18px]" strokeWidth={1.5} />
+                <ThumbsUp className="w-[18px] h-[18px]" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
               side="top"
               align="center"
-              className="bg-room border border-paper/20 p-1.5 flex gap-1 rounded-sm shadow-hard-room"
+              className="bg-room-soft border border-white/15 p-1.5 flex gap-1 rounded-xl shadow-xl"
             >
               {quickSignals.map((sig) => (
                 <button
                   type="button"
                   key={sig}
                   onClick={() => onTriggerReaction(sig)}
-                  className="px-2.5 py-1.5 rounded-sm hover:bg-room-soft font-mono text-[11px] text-paper transition-colors cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-xs text-white transition-colors cursor-pointer"
                 >
                   {sig}
                 </button>
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
+
+          {/* Collaborative Whiteboard */}
+          {onToggleWhiteboard && (
+            <button
+              type="button"
+              onClick={onToggleWhiteboard}
+              title={
+                isWhiteboardOpen
+                  ? isVietnamese
+                    ? "Đóng bảng trắng (về lưới camera)"
+                    : "Close whiteboard"
+                  : isVietnamese
+                  ? "Mở bảng trắng cộng tác"
+                  : "Open collaborative whiteboard"
+              }
+              className={`flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full transition-all cursor-pointer ${
+                isWhiteboardOpen
+                  ? "bg-[#73B39F] text-[#131C19] shadow-sm"
+                  : "bg-white/12 text-white hover:bg-white/22"
+              }`}
+            >
+              <PenTool className="w-[18px] h-[18px]" />
+            </button>
+          )}
 
           {/* Recording Control */}
           {onToggleRecording && (
@@ -190,24 +222,24 @@ export function MeetingControls({
               title={
                 isRecording
                   ? isVietnamese
-                    ? "Dừng ghi hình & Lưu video"
-                    : "Stop Recording & Save"
+                    ? "Dừng ghi hình & lưu video"
+                    : "Stop recording & save"
                   : isVietnamese
                   ? "Bắt đầu ghi hình cuộc họp"
-                  : "Start Recording"
+                  : "Start recording"
               }
-              className={`editorial-focus flex items-center gap-2 px-3 h-10 sm:h-11 rounded-sm border font-mono text-xs transition-colors cursor-pointer ${
+              className={`flex items-center gap-2 px-3.5 h-10 sm:h-11 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                 isRecording
-                  ? "bg-danger text-accent-ink border-ink"
-                  : "bg-room text-paper border-paper/20 hover:border-paper/45"
+                  ? "bg-danger text-white"
+                  : "bg-white/10 text-white hover:bg-white/20"
               }`}
             >
               <span
                 className={`w-2.5 h-2.5 rounded-full ${
-                  isRecording ? "bg-accent-ink animate-led-breathe" : "bg-danger"
+                  isRecording ? "bg-white animate-pulse" : "bg-danger"
                 }`}
               />
-              <span className="hidden sm:inline">
+              <span className="hidden sm:inline font-mono tabular-nums">
                 {isRecording
                   ? `REC ${Math.floor((recordingDurationSeconds || 0) / 60)
                       .toString()
@@ -221,34 +253,52 @@ export function MeetingControls({
             </button>
           )}
 
-          <div className="w-px h-6 bg-paper/15 mx-0.5 hidden sm:block" />
+          <div className="w-px h-6 bg-white/15 mx-0.5 hidden sm:block" />
 
           {/* Leave Call */}
           <button
             type="button"
             onClick={() => setLeaveDialogOpen(true)}
             title={t.leaveRoom}
-            className="editorial-focus flex items-center justify-center px-3.5 sm:px-4 h-10 sm:h-11 rounded-sm bg-danger hover:bg-danger/90 text-accent-ink border border-ink font-medium text-xs transition-colors cursor-pointer"
+            className="flex items-center justify-center px-4 h-10 sm:h-11 rounded-full studio-btn-live text-white font-semibold text-xs transition-all cursor-pointer"
           >
-            <PhoneOff className="w-4 h-4 sm:mr-1.5" strokeWidth={1.5} />
+            <PhoneOff className="w-4 h-4 sm:mr-1.5" />
             <span className="hidden sm:inline">{isVietnamese ? "Rời phòng" : "Leave"}</span>
           </button>
         </div>
 
         {/* Right Side Panel Toggles */}
-        <div className="hidden sm:flex items-center justify-end gap-2 lg:w-56">
+        <div className="flex items-center justify-end gap-1.5 sm:gap-2 lg:w-56">
+          <button
+            type="button"
+            onClick={() => onTogglePanel("polls")}
+            title={isVietnamese ? "Bình chọn nhanh" : "Live polls"}
+            className={`relative p-2.5 rounded-full transition-colors cursor-pointer ${
+              activePanel === "polls"
+                ? "bg-[#73B39F] text-[#131C19]"
+                : "bg-white/10 text-white/80 hover:bg-white/20 hover:text-white"
+            }`}
+          >
+            <BarChart3 className="w-[18px] h-[18px]" />
+            {activePollsCount > 0 && activePanel !== "polls" && (
+              <span className="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full bg-[#C76D63] text-white text-[10px] font-semibold tabular-nums">
+                {activePollsCount}
+              </span>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={() => onTogglePanel("participants")}
             title={t.participantsPanelTitle}
-            className={`editorial-focus relative p-2.5 rounded-sm transition-colors border cursor-pointer ${
+            className={`relative hidden sm:inline-flex p-2.5 rounded-full transition-colors cursor-pointer ${
               activePanel === "participants"
-                ? "bg-accent text-accent-ink border-ink"
-                : "bg-room-soft text-paper/80 hover:text-paper border-paper/15"
+                ? "bg-[#73B39F] text-[#131C19]"
+                : "bg-white/10 text-white/80 hover:bg-white/20 hover:text-white"
             }`}
           >
-            <Users className="w-[18px] h-[18px]" strokeWidth={1.5} />
-            <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-sm bg-paper text-ink text-[10px] font-mono font-medium border border-ink">
+            <Users className="w-[18px] h-[18px]" />
+            <span className="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full bg-white text-[#111827] text-[10px] font-semibold tabular-nums">
               {participantCount}
             </span>
           </button>
@@ -257,15 +307,15 @@ export function MeetingControls({
             type="button"
             onClick={() => onTogglePanel("chat")}
             title={t.chatPanelTitle}
-            className={`editorial-focus relative p-2.5 rounded-sm transition-colors border cursor-pointer ${
+            className={`relative p-2.5 rounded-full transition-colors cursor-pointer ${
               activePanel === "chat"
-                ? "bg-accent text-accent-ink border-ink"
-                : "bg-room-soft text-paper/80 hover:text-paper border-paper/15"
+                ? "bg-[#73B39F] text-[#131C19]"
+                : "bg-white/10 text-white/80 hover:bg-white/20 hover:text-white"
             }`}
           >
-            <MessageSquare className="w-[18px] h-[18px]" strokeWidth={1.5} />
+            <MessageSquare className="w-[18px] h-[18px]" />
             {unreadChatCount > 0 && activePanel !== "chat" && (
-              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-accent border border-room" />
+              <span className="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-[#D9867C] border-2 border-room" />
             )}
           </button>
         </div>
@@ -275,14 +325,14 @@ export function MeetingControls({
       <Dialog open={leaveDialogOpen} onOpenChange={setLeaveDialogOpen}>
         <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
-            <DialogTitle className="font-editorial text-xl font-medium">
-              {isVietnamese ? "Rời khỏi phòng họp?" : "Leave Meeting?"}
+            <DialogTitle className="text-lg font-semibold">
+              {isVietnamese ? "Rời khỏi phòng họp?" : "Leave meeting?"}
             </DialogTitle>
             <DialogDescription>{t.confirmLeave}</DialogDescription>
           </DialogHeader>
-          <DialogFooter className="gap-2 sm:gap-2 mt-2">
+          <DialogFooter className="gap-2 mt-2">
             <Button variant="outline" onClick={() => setLeaveDialogOpen(false)}>
-              {isVietnamese ? "Ở lại phòng" : "Stay in Call"}
+              {isVietnamese ? "Ở lại phòng" : "Stay in call"}
             </Button>
             <Button
               variant="destructive"
