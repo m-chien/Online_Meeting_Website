@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Lock, Mail, User, Building, CheckCircle2 } from "lucide-react";
+import { Lock, Mail, User, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MeetSpaceLogo } from "@/components/ui/brand-icons";
@@ -13,7 +13,6 @@ export default function RegisterPage() {
   const router = useRouter();
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
-  const [company, setCompany] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [agreed, setAgreed] = React.useState(true);
   const [isLoading, setIsLoading] = React.useState(false);
@@ -130,23 +129,6 @@ export default function RegisterPage() {
                   placeholder="ban@congty.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="pl-9 h-10"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="reg-company" className="text-xs font-semibold text-ink block">
-                Nhóm / Tổ chức <span className="text-ink-soft font-normal">(không bắt buộc)</span>
-              </label>
-              <div className="relative">
-                <Building className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" />
-                <Input
-                  id="reg-company"
-                  type="text"
-                  placeholder="Nhóm dự án hoặc cá nhân"
-                  value={company}
-                  onChange={(e) => setCompany(e.target.value)}
                   className="pl-9 h-10"
                 />
               </div>
