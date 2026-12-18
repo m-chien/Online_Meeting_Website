@@ -1,6 +1,7 @@
 package com.meetspace.be.common.exception;
 
 import com.meetspace.be.common.response.ApiErrorResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +17,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 @RestControllerAdvice
+@Slf4j
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
@@ -82,6 +84,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleGenericException(final Exception ex) {
+        log.error("Unhandled server exception", ex);
         final ApiErrorResponse response = ApiErrorResponse.builder()
                 .success(false)
                 .code("INTERNAL_SERVER_ERROR")
