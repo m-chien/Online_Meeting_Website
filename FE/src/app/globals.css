@@ -44,6 +44,21 @@
     --ticket-live-stub: #EDD6D2;
     --ticket-done-stub: #EAE2D7;
 
+    /* Admin Dashboard palette and component tokens (independent of meeting themes) */
+    --admin-color-white: #FFFFFF;
+    --admin-color-charcoal: #171717;
+    --admin-color-sage: #DCE8DF;
+    --admin-color-background: #F7F8F7;
+    --admin-color-secondary-text: #737373;
+    --admin-color-border: #E8EBE8;
+    --admin-color-accent-hover: #B9CEBF;
+    --admin-color-dark-accent: #587563;
+    --admin-font-family: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --admin-radius-control: 0.5rem;
+    --admin-radius-card: 0.75rem;
+    --admin-shadow-card: 0 1px 2px rgba(23, 23, 23, 0.04);
+    --admin-shadow-control: 0 1px 2px rgba(23, 23, 23, 0.03);
+
     /* Semantic aliases */
     --background: var(--canvas);
     --foreground: var(--ink);
@@ -147,6 +162,20 @@
   --font-serif: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-sans: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --color-admin-white: var(--admin-color-white);
+  --color-admin-charcoal: var(--admin-color-charcoal);
+  --color-admin-sage: var(--admin-color-sage);
+  --color-admin-background: var(--admin-color-background);
+  --color-admin-secondary-text: var(--admin-color-secondary-text);
+  --color-admin-border: var(--admin-color-border);
+  --color-admin-accent-hover: var(--admin-color-accent-hover);
+  --color-admin-dark-accent: var(--admin-color-dark-accent);
+  --font-admin: var(--admin-font-family);
+  --radius-admin-control: var(--admin-radius-control);
+  --radius-admin-card: var(--admin-radius-card);
+  --shadow-admin-card: var(--admin-shadow-card);
+  --shadow-admin-control: var(--admin-shadow-control);
 }
 
 body {

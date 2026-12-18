@@ -32,6 +32,71 @@ export interface PageResponse<T> {
   last: boolean;
 }
 
+export interface AdminOverviewResponse {
+  totalUsers: number;
+  enabledUsers: number;
+  disabledUsers: number;
+  totalMeetings: number;
+  scheduledMeetings: number;
+  liveMeetings: number;
+  endedMeetings: number;
+  cancelledMeetings: number;
+  totalRecordings: number;
+}
+
+export interface AdminUser {
+  id: string;
+  fullName: string;
+  email: string;
+  avatarUrl?: string;
+  accountRole: "ADMIN" | "USER";
+  enabled: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface AdminMeeting {
+  id: string;
+  meetingCode: string;
+  title: string;
+  description?: string;
+  meetingType: "INSTANT" | "SCHEDULED";
+  status: "SCHEDULED" | "LIVE" | "ENDED" | "CANCELLED";
+  visibility: "PUBLIC" | "LINK_ACCESS" | "RESTRICTED";
+  hostId?: string;
+  hostName?: string;
+  hostEmail?: string;
+  scheduledStartAt?: string;
+  scheduledEndAt?: string;
+  startedAt?: string;
+  endedAt?: string;
+  locked: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface AdminRecording {
+  id: string;
+  meetingId: string;
+  title: string;
+  hostName: string;
+  contentType?: string;
+  fileSizeBytes: number;
+  duration?: string;
+  views: number;
+  createdAt?: string;
+}
+
+export interface AdminAuditLog {
+  id: string;
+  actorId: string;
+  actorEmail: string;
+  action: string;
+  targetId: string;
+  details?: string;
+  occurredAt: string;
+}
+
 export interface ApiUser {
   id: string;
   fullName: string;
@@ -240,14 +305,21 @@ function isPublicGuestEndpoint(endpoint: string, method = "GET"): boolean {
   return false;
 }
 
-async function request<T>(endpoint: string, options: RequestInit = {}, hasRetried = false): Promise<T> {
+async function request<T>(
+  endpoint: string,
+  options: RequestInit = {},
+  hasRetried = false,
+  allowDemoFallback = true
+): Promise<T> {
   let token = getStoredToken();
 
   if (token && isTokenExpired(token)) {
     clearStoredToken();
-    token = (await refreshAccessToken()) || (!isPublicGuestEndpoint(endpoint, options.method) ? await ensureDemoToken() : null);
+    token = (await refreshAccessToken()) || (
+      allowDemoFallback && !isPublicGuestEndpoint(endpoint, options.method) ? await ensureDemoToken() : null
+    );
   } else if (!token && !isPublicGuestEndpoint(endpoint, options.method)) {
-    token = (await refreshAccessToken()) || (await ensureDemoToken());
+    token = (await refreshAccessToken()) || (allowDemoFallback ? await ensureDemoToken() : null);
   }
 
   const headers: Record<string, string> = {
@@ -267,9 +339,9 @@ async function request<T>(endpoint: string, options: RequestInit = {}, hasRetrie
 
   if (res.status === 401 && !hasRetried && !endpoint.startsWith("/auth")) {
     clearStoredToken();
-    const recoveredToken = (await refreshAccessToken()) || (await ensureDemoToken());
+    const recoveredToken = (await refreshAccessToken()) || (allowDemoFallback ? await ensureDemoToken() : "");
     if (recoveredToken) {
-      return request<T>(endpoint, options, true);
+      return request<T>(endpoint, options, true, allowDemoFallback);
     }
   }
 
@@ -321,6 +393,10 @@ export const authApi = {
     return request<ApiUser>("/users/me");
   },
 
+  getMeStrict: async (): Promise<ApiUser> => {
+    return request<ApiUser>("/users/me", {}, false, false);
+  },
+
   logout: async () => {
     try {
       await request("/auth/logout", { method: "POST" });
@@ -356,6 +432,98 @@ export const authApi = {
 
   revokeSession: async (sessionId: string): Promise<void> => {
     return request<void>(`/auth/sessions/${sessionId}`, { method: "DELETE" });
+  },
+};
+
+export const adminApi = {
+  getOverview: async (): Promise<AdminOverviewResponse> => {
+    return request<AdminOverviewResponse>("/admin/overview", {}, false, false);
+  },
+  listUsers: async (params: {
+    page?: number;
+    size?: number;
+    keyword?: string;
+    role?: "ADMIN" | "USER";
+    enabled?: boolean;
+  } = {}): Promise<PageResponse<AdminUser>> => {
+    const query = new URLSearchParams();
+    query.set("page", String(params.page ?? 0));
+    query.set("size", String(params.size ?? 20));
+    query.set("sort", "createdAt,desc");
+    if (params.keyword) query.set("keyword", params.keyword);
+    if (params.role) query.set("role", params.role);
+    if (params.enabled !== undefined) query.set("enabled", String(params.enabled));
+    return request<PageResponse<AdminUser>>(`/admin/users?${query.toString()}`, {}, false, false);
+  },
+  getUser: async (id: string): Promise<AdminUser> => {
+    return request<AdminUser>(`/admin/users/${encodeURIComponent(id)}`, {}, false, false);
+  },
+  setUserEnabled: async (id: string, enabled: boolean): Promise<AdminUser> => {
+    return request<AdminUser>(`/admin/users/${encodeURIComponent(id)}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ enabled }),
+    }, false, false);
+  },
+  listMeetings: async (params: {
+    page?: number;
+    size?: number;
+    keyword?: string;
+    status?: AdminMeeting["status"];
+    hostId?: string;
+    from?: string;
+    to?: string;
+  } = {}): Promise<PageResponse<AdminMeeting>> => {
+    const query = new URLSearchParams();
+    query.set("page", String(params.page ?? 0));
+    query.set("size", String(params.size ?? 20));
+    query.set("sort", "createdAt,desc");
+    if (params.keyword) query.set("keyword", params.keyword);
+    if (params.status) query.set("status", params.status);
+    if (params.hostId) query.set("hostId", params.hostId);
+    if (params.from) query.set("from", params.from);
+    if (params.to) query.set("to", params.to);
+    return request<PageResponse<AdminMeeting>>(`/admin/meetings?${query.toString()}`, {}, false, false);
+  },
+  getMeeting: async (id: string): Promise<AdminMeeting> => {
+    return request<AdminMeeting>(`/admin/meetings/${encodeURIComponent(id)}`, {}, false, false);
+  },
+  listRecordings: async (params: {
+    page?: number;
+    size?: number;
+    keyword?: string;
+    meetingId?: string;
+    from?: string;
+    to?: string;
+  } = {}): Promise<PageResponse<AdminRecording>> => {
+    const query = new URLSearchParams();
+    query.set("page", String(params.page ?? 0));
+    query.set("size", String(params.size ?? 20));
+    query.set("sort", "createdAt,desc");
+    if (params.keyword) query.set("keyword", params.keyword);
+    if (params.meetingId) query.set("meetingId", params.meetingId);
+    if (params.from) query.set("from", params.from);
+    if (params.to) query.set("to", params.to);
+    return request<PageResponse<AdminRecording>>(`/admin/recordings?${query.toString()}`, {}, false, false);
+  },
+  listAuditLogs: async (params: {
+    page?: number;
+    size?: number;
+    actorId?: string;
+    action?: string;
+    targetId?: string;
+    from?: string;
+    to?: string;
+  } = {}): Promise<PageResponse<AdminAuditLog>> => {
+    const query = new URLSearchParams();
+    query.set("page", String(params.page ?? 0));
+    query.set("size", String(params.size ?? 20));
+    query.set("sort", "occurredAt,desc");
+    if (params.actorId) query.set("actorId", params.actorId);
+    if (params.action) query.set("action", params.action);
+    if (params.targetId) query.set("targetId", params.targetId);
+    if (params.from) query.set("from", params.from);
+    if (params.to) query.set("to", params.to);
+    return request<PageResponse<AdminAuditLog>>(`/admin/audit-logs?${query.toString()}`, {}, false, false);
   },
 };
 

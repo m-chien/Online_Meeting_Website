@@ -16,41 +16,53 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = React.useState(false);
   const [rememberMe, setRememberMe] = React.useState(true);
   const [isLoading, setIsLoading] = React.useState(false);
+  const [loginError, setLoginError] = React.useState("");
+
+  const redirectAfterLogin = (accountRole: string) => {
+    router.replace(accountRole === "ADMIN" ? "/admin" : "/meetings");
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
+    setLoginError("");
     try {
-      await authApi.login(email, password);
-    } catch {
-      // Fallback gracefully if offline demo
+      const result = await authApi.login(email, password);
+      redirectAfterLogin(result.user.accountRole);
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : "Email hoặc mật khẩu không chính xác.");
     } finally {
       setIsLoading(false);
-      router.push("/meetings");
     }
   };
 
   const handleQuickDemo = async () => {
     setIsLoading(true);
+    setLoginError("");
     try {
-      await authApi.login("alex@meetspace.io", "Password123!");
-    } catch {}
-    router.push("/meetings");
+      const result = await authApi.login("sarah@meetspace.io", "Password123!");
+      redirectAfterLogin(result.user.accountRole);
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : "Không thể đăng nhập bằng tài khoản mẫu.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleOAuthLogin = async (provider: "google" | "github") => {
     setIsLoading(true);
+    setLoginError("");
     try {
       const oauthEmail = provider === "google" ? "google.user@meetspace.io" : "github.dev@meetspace.io";
       const fullName = provider === "google" ? "Thành viên Google" : "Thành viên GitHub";
-      await authApi.loginOAuth(provider, {
+      const result = await authApi.loginOAuth(provider, {
         email: oauthEmail,
         fullName,
         providerId: `${provider}-oauth-id`,
       });
-      router.push("/meetings");
-    } catch {
-      router.push("/meetings");
+      redirectAfterLogin(result.user.accountRole);
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : "Không thể đăng nhập bằng OAuth.");
     } finally {
       setIsLoading(false);
     }
@@ -146,6 +158,12 @@ export default function LoginPage() {
               Nhập tài khoản của bạn để quản lý lịch họp và bắt đầu cuộc gọi.
             </p>
           </div>
+
+          {loginError && (
+            <div role="alert" aria-live="polite" className="rounded-lg border border-line bg-paper-deep/60 px-3 py-2.5 text-sm text-ink">
+              {loginError}
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
