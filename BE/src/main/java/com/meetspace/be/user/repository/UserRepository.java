@@ -16,6 +16,8 @@ public interface UserRepository extends MongoRepository<AppUser, String> {
 
     boolean existsByEmail(String email);
 
+    long countByEnabled(boolean enabled);
+
     @Query("{ $or: [ { 'fullName': { $regex: ?0, $options: 'i' } }, { 'email': { $regex: ?0, $options: 'i' } } ] }")
     Page<AppUser> searchUsers(String keyword, Pageable pageable);
 }

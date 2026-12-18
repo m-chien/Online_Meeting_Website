@@ -22,6 +22,8 @@ public interface MeetingRepository extends MongoRepository<Meeting, String> {
 
     boolean existsByMeetingCode(String meetingCode);
 
+    long countByStatus(MeetingStatus status);
+
     Page<Meeting> findByStatus(MeetingStatus status, Pageable pageable);
 
     List<Meeting> findByStatus(MeetingStatus status);

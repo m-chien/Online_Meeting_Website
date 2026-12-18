@@ -50,6 +50,8 @@ public class SecurityConfig {
                         .accessDeniedHandler(accessDeniedHandler())
                 )
                 .authorizeHttpRequests(auth -> auth
+                        // Admin APIs are reserved for authenticated administrators.
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         // Authenticated account endpoints under /api/v1/auth
                         .requestMatchers("/api/v1/auth/me", "/api/v1/auth/change-password", "/api/v1/auth/sessions/**").authenticated()
                         // Public authentication & health endpoints
