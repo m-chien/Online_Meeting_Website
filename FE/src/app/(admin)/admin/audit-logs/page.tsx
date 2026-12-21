@@ -54,27 +54,37 @@ export default function AdminAuditLogsPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
   const [reloadKey, setReloadKey] = React.useState(0);
+  const dateRangeInvalid = Boolean(fromDate && toDate && fromDate > toDate);
 
   React.useEffect(() => {
     let cancelled = false;
-    if (fromDate && toDate && fromDate > toDate) {
-      setLoading(false);
-      setError("");
+    if (dateRangeInvalid) {
+      void Promise.resolve().then(() => {
+        if (!cancelled) {
+          setLoading(false);
+          setError("");
+        }
+      });
       return () => {
         cancelled = true;
       };
     }
-    setLoading(true);
-    setError("");
-    adminApi.listAuditLogs({
-      page,
-      size: 20,
-      actorId,
-      action,
-      targetId,
-      from: toStartInstant(fromDate),
-      to: toEndInstant(toDate),
-    })
+    void Promise.resolve()
+      .then(() => {
+        if (!cancelled) {
+          setLoading(true);
+          setError("");
+        }
+        return adminApi.listAuditLogs({
+          page,
+          size: 20,
+          actorId,
+          action,
+          targetId,
+          from: toStartInstant(fromDate),
+          to: toEndInstant(toDate),
+        });
+      })
       .then((data) => {
         if (!cancelled) setLogsPage(data);
       })
@@ -87,10 +97,9 @@ export default function AdminAuditLogsPage() {
     return () => {
       cancelled = true;
     };
-  }, [action, actorId, fromDate, page, reloadKey, targetId, toDate]);
+  }, [action, actorId, dateRangeInvalid, fromDate, page, reloadKey, targetId, toDate]);
 
   const logs = logsPage?.content ?? [];
-  const dateRangeInvalid = Boolean(fromDate && toDate && fromDate > toDate);
 
   return (
     <section className="mx-auto w-full max-w-7xl space-y-6">

@@ -63,13 +63,12 @@ export default function MeetingsPage() {
   const filterWithinNext24Hours = React.useCallback((rawList: ApiMeeting[]) => {
     const now = Date.now();
     const limit24h = now + 24 * 60 * 60 * 1000;
-    const pastGrace = now - 10 * 60 * 1000;
     return rawList.filter((m) => {
       if (m.status === "ENDED" || m.status === "CANCELLED") return false;
       if (m.status === "LIVE") return true;
       if (m.status === "SCHEDULED" && m.scheduledStartAt) {
         const ts = new Date(m.scheduledStartAt).getTime();
-        return !Number.isNaN(ts) && ts >= pastGrace && ts <= limit24h;
+        return !Number.isNaN(ts) && ts >= now && ts <= limit24h;
       }
       return false;
     });

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Calendar, Video, Lock, Loader2 } from "lucide-react";
+import { Calendar, Check, Loader2, Lock, UserPlus, Video } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -15,7 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { meetingApi } from "@/lib/api";
+import { friendApi, meetingApi, type ApiFriendRelation } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { useActiveMeeting } from "@/lib/active-meeting";
 import { getDefaultScheduleSlot, getTodayDateInputValue, validateScheduleSlot } from "@/lib/utils";
@@ -41,10 +41,29 @@ export function CreateMeetingDialog({
   const [scheduleStart, setScheduleStart] = React.useState(defaultSlot.startTime);
   const [scheduleEnd, setScheduleEnd] = React.useState(defaultSlot.endTime);
   const [waitingRoomEnabled, setWaitingRoomEnabled] = React.useState(false);
+  const [participantsInput, setParticipantsInput] = React.useState("");
+  const [friends, setFriends] = React.useState<ApiFriendRelation[]>([]);
+  const [friendPickerOpen, setFriendPickerOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
   const todayStr = getTodayDateInputValue();
+
+  React.useEffect(() => {
+    if (!open || meetingType !== "scheduled") return;
+    let active = true;
+    friendApi
+      .getOverview()
+      .then((overview) => {
+        if (active) setFriends(overview.friends || []);
+      })
+      .catch(() => {
+        if (active) setFriends([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [meetingType, open]);
 
   const handleOpenChange = (isOpen: boolean) => {
     if (isOpen) {
@@ -53,8 +72,23 @@ export function CreateMeetingDialog({
       setScheduleDate(freshSlot.date);
       setScheduleStart(freshSlot.startTime);
       setScheduleEnd(freshSlot.endTime);
+      setFriendPickerOpen(false);
     }
     onOpenChange(isOpen);
+  };
+
+  const toggleFriendEmail = (email: string) => {
+    const normalized = email.trim().toLowerCase();
+    if (!normalized) return;
+    const current = participantsInput
+      .split(/[,;\s]+/)
+      .map((value) => value.trim())
+      .filter(Boolean);
+    const alreadyIncluded = current.some((value) => value.toLowerCase() === normalized);
+    const next = alreadyIncluded
+      ? current.filter((value) => value.toLowerCase() !== normalized)
+      : [...current, email.trim()];
+    setParticipantsInput(next.join(", "));
   };
 
   const handleCreateMeeting = async () => {
@@ -85,11 +119,33 @@ export function CreateMeetingDialog({
           allowGuest: true,
           allowChat: true,
           allowScreenShare: true,
+          allowRecording: true,
         });
+
+        const inviteEmails = participantsInput
+          .split(/[,;\s]+/)
+          .map((email) => email.trim())
+          .filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email));
+        const origin = typeof window !== "undefined" ? window.location.origin : "";
+        const invitationResults = await Promise.allSettled(
+          inviteEmails.map((email) =>
+            meetingApi.inviteByEmail(
+              meeting.id,
+              email,
+              `${origin}/meeting/${encodeURIComponent(meeting.meetingCode)}`
+            )
+          )
+        );
+        const invitedCount = invitationResults.filter((result) => result.status === "fulfilled").length;
 
         onOpenChange(false);
         if (onSuccess) onSuccess();
-        toast.success(isVietnamese ? "Đã đặt lịch cuộc họp mới." : "Scheduled meeting created.");
+        setParticipantsInput("");
+        toast.success(
+          isVietnamese
+            ? `Đã lưu lịch họp${invitedCount ? ` và gửi ${invitedCount} email mời` : ""}. Phòng sẽ tự mở đúng giờ.`
+            : `Meeting scheduled${invitedCount ? ` and ${invitedCount} invitation(s) sent` : ""}. The room will open at its start time.`
+        );
         router.push(`/meetings?created=${meeting.meetingCode}`);
       } catch (err) {
         const msg =
@@ -192,57 +248,115 @@ export function CreateMeetingDialog({
           </div>
 
           <div className="bg-paper-deep/60 border border-line px-3.5 py-2.5 rounded-lg text-xs text-ink-soft">
-            {isVietnamese
+            {meetingType === "scheduled"
+              ? isVietnamese
+                ? "Lịch hẹn và mã tham gia sẽ được lưu ngay, nhưng phòng chỉ tự mở đúng giờ bắt đầu và tự đóng khi hết giờ."
+                : "The schedule and join code are saved now, but the room opens only at its start time and closes at its end time."
+              : isVietnamese
               ? "Mã phòng và đường dẫn mời họp (vd. msp-xxx-xxx) sẽ được tạo tự động."
               : "A unique meeting code and room link will be generated automatically."}
           </div>
 
           {meetingType === "scheduled" && (
-            <div className="grid grid-cols-3 gap-2.5">
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-ink block">
-                  {isVietnamese ? "Ngày họp" : "Date"}
-                </label>
+            <>
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-ink block">
+                    {isVietnamese ? "Ngày họp" : "Date"}
+                  </label>
+                  <Input
+                    type="date"
+                    min={todayStr}
+                    value={scheduleDate}
+                    onChange={(e) => {
+                      setScheduleDate(e.target.value);
+                      setErrorMessage(null);
+                    }}
+                    className="text-xs h-9"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-ink block">
+                    {isVietnamese ? "Bắt đầu" : "Start"}
+                  </label>
+                  <Input
+                    type="time"
+                    value={scheduleStart}
+                    onChange={(e) => {
+                      setScheduleStart(e.target.value);
+                      setErrorMessage(null);
+                    }}
+                    className="text-xs h-9"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-ink block">
+                    {isVietnamese ? "Kết thúc" : "End"}
+                  </label>
+                  <Input
+                    type="time"
+                    value={scheduleEnd}
+                    onChange={(e) => {
+                      setScheduleEnd(e.target.value);
+                      setErrorMessage(null);
+                    }}
+                    className="text-xs h-9"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-ink block">
+                    {isVietnamese ? "Mời qua email" : "Invite by email"}
+                  </label>
+                  {friends.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setFriendPickerOpen((value) => !value)}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline cursor-pointer"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>
+                        {friendPickerOpen
+                          ? isVietnamese ? "Ẩn bạn bè" : "Hide friends"
+                          : isVietnamese ? `Chọn từ Bạn bè (${friends.length})` : `Pick friends (${friends.length})`}
+                      </span>
+                    </button>
+                  )}
+                </div>
+                {friendPickerOpen && friends.length > 0 && (
+                  <div className="max-h-32 overflow-y-auto rounded-xl border border-line bg-paper-deep/45 p-1.5 space-y-1">
+                    {friends.map((relation) => {
+                      const email = relation.user.email || "";
+                      const selected = participantsInput
+                        .toLowerCase()
+                        .split(/[,;\s]+/)
+                        .includes(email.toLowerCase());
+                      return (
+                        <button
+                          key={relation.friendshipId || relation.user.id}
+                          type="button"
+                          onClick={() => toggleFriendEmail(email)}
+                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs transition-colors cursor-pointer ${
+                            selected ? "bg-accent-soft text-accent font-semibold" : "hover:bg-paper text-ink"
+                          }`}
+                        >
+                          <span className="min-w-0 truncate">{relation.user.fullName} · {email}</span>
+                          {selected && <Check className="w-3.5 h-3.5 text-accent shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
                 <Input
-                  type="date"
-                  min={todayStr}
-                  value={scheduleDate}
-                  onChange={(e) => {
-                    setScheduleDate(e.target.value);
-                    setErrorMessage(null);
-                  }}
-                  className="text-xs h-9"
+                  value={participantsInput}
+                  onChange={(e) => setParticipantsInput(e.target.value)}
+                  placeholder={isVietnamese ? "Email, cách nhau bởi dấu phẩy" : "Emails, separated by commas"}
+                  className="h-9 text-xs"
                 />
               </div>
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-ink block">
-                  {isVietnamese ? "Bắt đầu" : "Start"}
-                </label>
-                <Input
-                  type="time"
-                  value={scheduleStart}
-                  onChange={(e) => {
-                    setScheduleStart(e.target.value);
-                    setErrorMessage(null);
-                  }}
-                  className="text-xs h-9"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-ink block">
-                  {isVietnamese ? "Kết thúc" : "End"}
-                </label>
-                <Input
-                  type="time"
-                  value={scheduleEnd}
-                  onChange={(e) => {
-                    setScheduleEnd(e.target.value);
-                    setErrorMessage(null);
-                  }}
-                  className="text-xs h-9"
-                />
-              </div>
-            </div>
+            </>
           )}
 
           {/* Waiting Room Option */}

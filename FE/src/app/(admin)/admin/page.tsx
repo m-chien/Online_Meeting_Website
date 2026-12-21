@@ -37,9 +37,14 @@ export default function AdminOverviewPage() {
 
   React.useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError("");
-    adminApi.getOverview()
+    void Promise.resolve()
+      .then(() => {
+        if (!cancelled) {
+          setLoading(true);
+          setError("");
+        }
+        return adminApi.getOverview();
+      })
       .then((data) => {
         if (!cancelled) setOverview(data);
       })
@@ -59,9 +64,14 @@ export default function AdminOverviewPage() {
 
   React.useEffect(() => {
     let cancelled = false;
-    setActivityLoading(true);
-    setActivityError("");
-    adminApi.listAuditLogs({ page: 0, size: 5 })
+    void Promise.resolve()
+      .then(() => {
+        if (!cancelled) {
+          setActivityLoading(true);
+          setActivityError("");
+        }
+        return adminApi.listAuditLogs({ page: 0, size: 5 });
+      })
       .then((data) => {
         if (!cancelled) setRecentActivity(data.content);
       })

@@ -383,7 +383,6 @@ public class MeetingService {
 
             final List<Meeting> userMeetings = findUserRelatedMeetings(user);
             final Instant windowEnd = now.plus(24, ChronoUnit.HOURS);
-            final Instant pastTolerance = now.minus(10, ChronoUnit.MINUTES);
             final String q = keyword != null ? keyword.trim().toLowerCase() : "";
 
             final List<Meeting> filtered = new ArrayList<>();
@@ -407,7 +406,7 @@ public class MeetingService {
                     }
                     if (m.getStatus() == MeetingStatus.SCHEDULED) {
                         final Instant startAt = m.getScheduledStartAt();
-                        if (startAt == null || startAt.isBefore(pastTolerance) || startAt.isAfter(windowEnd)) {
+                        if (startAt == null || startAt.isBefore(now) || startAt.isAfter(windowEnd)) {
                             continue;
                         }
                     }

@@ -54,15 +54,20 @@ export default function AdminUsersPage() {
 
   React.useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError("");
-    adminApi.listUsers({
-      page,
-      size: 20,
-      keyword,
-      role: role ? role as "ADMIN" | "USER" : undefined,
-      enabled: enabled === "" ? undefined : enabled === "true",
-    })
+    void Promise.resolve()
+      .then(() => {
+        if (!cancelled) {
+          setLoading(true);
+          setError("");
+        }
+        return adminApi.listUsers({
+          page,
+          size: 20,
+          keyword,
+          role: role ? role as "ADMIN" | "USER" : undefined,
+          enabled: enabled === "" ? undefined : enabled === "true",
+        });
+      })
       .then((data) => {
         if (!cancelled) setUsersPage(data);
       })

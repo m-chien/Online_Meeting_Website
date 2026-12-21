@@ -80,7 +80,9 @@ public class SecurityConfig {
                                 "/api/v1/meetings/*/whiteboard/**",
                                 "/api/v1/meetings/*/webrtc/**"
                         ).permitAll()
-                        .requestMatchers("/api/v1/recordings/**").permitAll()
+                        // Playback can be shared, while uploads and deletion require a signed-in host/admin.
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/recordings/**").permitAll()
+                        .requestMatchers("/api/v1/recordings/**").authenticated()
                         // Public invitation responses
                         .requestMatchers("/api/v1/invitations/accept", "/api/v1/invitations/decline").permitAll()
                         // All other APIs require authentication

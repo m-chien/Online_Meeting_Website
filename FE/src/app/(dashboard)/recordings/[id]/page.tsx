@@ -18,6 +18,7 @@ export default function RecordingDetailPage() {
   const [loading, setLoading] = React.useState(true);
   const [notFound, setNotFound] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
+  const [videoError, setVideoError] = React.useState(false);
 
   React.useEffect(() => {
     if (!id) return;
@@ -27,6 +28,7 @@ export default function RecordingDetailPage() {
       .then((res) => {
         if (!active) return;
         setRecording(res);
+        setVideoError(false);
       })
       .catch(() => {
         if (active) setNotFound(true);
@@ -114,14 +116,26 @@ export default function RecordingDetailPage() {
 
       <div className="studio-card rounded-2xl overflow-hidden">
         <div className="aspect-video w-full bg-[#1B1715] border-b border-line">
-          <video
-            key={recording.id}
-            src={streamUrl}
-            controls
-            playsInline
-            preload="metadata"
-            className="w-full h-full object-contain"
-          />
+          {videoError ? (
+            <div className="w-full h-full flex flex-col items-center justify-center gap-3 px-6 text-center">
+              <Film className="w-7 h-7 text-paper" />
+              <p className="text-sm text-paper">
+                {isVietnamese
+                  ? "Không thể phát bản ghi này. Bạn có thể tải tệp về để kiểm tra."
+                  : "This recording could not be played. You can download the file to check it."}
+              </p>
+            </div>
+          ) : (
+            <video
+              key={recording.id}
+              src={streamUrl}
+              controls
+              playsInline
+              preload="metadata"
+              onError={() => setVideoError(true)}
+              className="w-full h-full object-contain"
+            />
+          )}
         </div>
         <div className="p-6 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">

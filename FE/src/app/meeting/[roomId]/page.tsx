@@ -125,6 +125,9 @@ function MeetingRoomInner() {
   const recordedChunksRef = React.useRef<Blob[]>([]);
   const recTimerRef = React.useRef<NodeJS.Timeout | null>(null);
   const recStartedAtRef = React.useRef<number>(0);
+  const recordingCaptureStreamRef = React.useRef<MediaStream | null>(null);
+  const recordingSourceStreamRef = React.useRef<MediaStream | null>(null);
+  const recordingAudioContextRef = React.useRef<AudioContext | null>(null);
 
   // Waiting room & boundary states
   const [isInWaitingRoom, setIsInWaitingRoom] = React.useState(false);
@@ -1056,7 +1059,7 @@ function MeetingRoomInner() {
       webrtc.destroy();
       stompService.disconnect();
     };
-  }, [roomId, meetingMongoId, displayName, participantId, joinSettled, mediaSettled, roomIssue, isVietnamese, isConflictingActiveRoom, clearActiveMeeting]);
+  }, [roomId, meetingMongoId, displayName, participantId, joinSettled, mediaSettled, roomIssue, isVietnamese, isConflictingActiveRoom, clearActiveMeeting, initCam, initMic]);
 
   // Keep WebRTC active peer connection tracks in sync when localStream changes
   React.useEffect(() => {
@@ -1532,6 +1535,7 @@ function MeetingRoomInner() {
     }
     if (recTimerRef.current) {
       clearInterval(recTimerRef.current);
+      recTimerRef.current = null;
     }
 
     if (screenStreamRef.current) {
@@ -1570,27 +1574,83 @@ function MeetingRoomInner() {
     router.push("/meetings");
   };
 
-  // Real Meeting Video & Audio Recording with MediaRecorder API
+  const releaseRecordingCapture = () => {
+    recordingSourceStreamRef.current?.getTracks().forEach((track) => track.stop());
+    recordingSourceStreamRef.current = null;
+    recordingCaptureStreamRef.current?.getTracks().forEach((track) => track.stop());
+    recordingCaptureStreamRef.current = null;
+
+    const audioContext = recordingAudioContextRef.current;
+    recordingAudioContextRef.current = null;
+    if (audioContext && audioContext.state !== "closed") {
+      void audioContext.close().catch(() => {});
+    }
+  };
+
+  // Records the meeting tab/window chosen by the host, never the webcam stream.
   const handleToggleRecording = async () => {
     if (!isRecording) {
-      const streamToRecord = screenStream || localStream;
-      if (!streamToRecord) {
+      if (!isHost) {
         setToastMessage(
           isVietnamese
-            ? "Vui lòng bật Camera hoặc Chia sẻ màn hình để bắt đầu ghi hình!"
-            : "Please turn on Camera or Screen Share to record!"
+            ? "Chỉ chủ phòng mới có thể ghi hình cuộc họp."
+            : "Only the meeting host can record the meeting."
         );
         return;
       }
 
+      let displayStream: MediaStream | null = null;
       try {
-        const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
-          ? "video/webm;codecs=vp9,opus"
-          : MediaRecorder.isTypeSupported("video/webm")
-          ? "video/webm"
-          : "video/mp4";
+        if (!navigator.mediaDevices?.getDisplayMedia || typeof MediaRecorder === "undefined") {
+          throw new Error("Screen capture is not supported");
+        }
 
-        const recorder = new MediaRecorder(streamToRecord, { mimeType });
+        type DisplayMediaOptionsWithTabHint = DisplayMediaStreamOptions & {
+          preferCurrentTab?: boolean;
+          selfBrowserSurface?: "include" | "exclude";
+          systemAudio?: "include" | "exclude";
+          surfaceSwitching?: "include" | "exclude";
+        };
+
+        // The browser chooser is intentional: the host must choose the meeting tab/window.
+        // Chromium uses these hints to highlight the current tab and its audio checkbox.
+        displayStream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: true,
+          preferCurrentTab: true,
+          selfBrowserSurface: "include",
+          systemAudio: "include",
+          surfaceSwitching: "include",
+        } as DisplayMediaOptionsWithTabHint);
+        recordingSourceStreamRef.current = displayStream;
+
+        if (displayStream.getVideoTracks().length === 0) {
+          throw new Error("No meeting video track was selected");
+        }
+
+        const recordingTracks: MediaStreamTrack[] = [...displayStream.getVideoTracks()];
+        const audioSources = [displayStream, localStreamRef.current].filter(
+          (stream): stream is MediaStream => Boolean(stream?.getAudioTracks().length)
+        );
+
+        if (audioSources.length > 0) {
+          const audioContext = new AudioContext();
+          const destination = audioContext.createMediaStreamDestination();
+          audioSources.forEach((stream) => {
+            audioContext.createMediaStreamSource(new MediaStream(stream.getAudioTracks())).connect(destination);
+          });
+          recordingAudioContextRef.current = audioContext;
+          recordingTracks.push(...destination.stream.getAudioTracks());
+        }
+
+        const streamToRecord = new MediaStream(recordingTracks);
+        recordingCaptureStreamRef.current = streamToRecord;
+        const mimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(
+          (candidate) => MediaRecorder.isTypeSupported(candidate)
+        );
+        const recorder = mimeType
+          ? new MediaRecorder(streamToRecord, { mimeType })
+          : new MediaRecorder(streamToRecord);
         recordedChunksRef.current = [];
 
         recorder.ondataavailable = (e) => {
@@ -1600,7 +1660,14 @@ function MeetingRoomInner() {
         };
 
         recorder.onstop = async () => {
-          const baseMimeType = mimeType.split(";")[0] || "video/webm";
+          if (recTimerRef.current) {
+            clearInterval(recTimerRef.current);
+            recTimerRef.current = null;
+          }
+          setIsRecording(false);
+          releaseRecordingCapture();
+
+          const baseMimeType = (recorder.mimeType || mimeType || "video/webm").split(";")[0] || "video/webm";
           const ext = baseMimeType.includes("mp4") ? "mp4" : "webm";
           const blob = new Blob(recordedChunksRef.current, { type: baseMimeType });
           const elapsedSecs = recStartedAtRef.current
@@ -1627,25 +1694,21 @@ function MeetingRoomInner() {
             );
           } catch (uploadErr) {
             console.warn("Upload recording error:", uploadErr);
-            // Only fall back to local download if server upload failed so the recording isn't lost
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.style.display = "none";
-            a.href = url;
-            a.download = `meetspace-${roomId}-${Date.now()}.${ext}`;
-            document.body.appendChild(a);
-            a.click();
-            setTimeout(() => {
-              document.body.removeChild(a);
-              window.URL.revokeObjectURL(url);
-            }, 150);
             setToastMessage(
               isVietnamese
-                ? "Không thể tải bản ghi lên máy chủ, đã tự động lưu bản sao dự phòng về máy."
-                : "Could not upload to server; saved a backup copy to your device."
+                ? "Không thể lưu bản ghi vào thư viện. Video không được tự tải về máy; hãy kiểm tra MinIO rồi ghi lại."
+                : "Could not save the recording to the library. The video was not downloaded automatically; check MinIO and record again."
             );
+          } finally {
+            mediaRecorderRef.current = null;
           }
         };
+
+        displayStream.getVideoTracks()[0]?.addEventListener("ended", () => {
+          if (mediaRecorderRef.current === recorder && recorder.state !== "inactive") {
+            recorder.stop();
+          }
+        });
 
         recStartedAtRef.current = Date.now();
         recorder.start(1000);
@@ -1659,15 +1722,17 @@ function MeetingRoomInner() {
 
         setToastMessage(
           isVietnamese
-            ? "Đang ghi hình cuộc họp (Video & Audio HD)..."
-            : "Recording in progress (HD Video & Audio)..."
+            ? "Đang ghi tab/cuộc họp. Hãy chọn đúng tab cuộc họp và bật Chia sẻ âm thanh tab trong hộp thoại trình duyệt."
+            : "Recording the meeting tab. Select the meeting tab and enable Share tab audio in the browser dialog."
         );
       } catch (err) {
         console.error("Failed to start MediaRecorder:", err);
+        displayStream?.getTracks().forEach((track) => track.stop());
+        releaseRecordingCapture();
         setToastMessage(
           isVietnamese
-            ? "Không thể bắt đầu ghi hình trên trình duyệt này."
-            : "Failed to initialize MediaRecorder on this browser."
+            ? "Không thể bắt đầu ghi hình. Hãy cho phép trình duyệt chia sẻ tab/cuộc họp."
+            : "Could not start recording. Allow the browser to share the meeting tab/window."
         );
       }
     } else {
@@ -1676,8 +1741,8 @@ function MeetingRoomInner() {
       }
       if (recTimerRef.current) {
         clearInterval(recTimerRef.current);
+        recTimerRef.current = null;
       }
-      setIsRecording(false);
     }
   };
 
@@ -2095,7 +2160,7 @@ function MeetingRoomInner() {
         onLeaveMeeting={handleLeaveMeeting}
         isHost={isHost}
         isRecording={isRecording}
-        onToggleRecording={handleToggleRecording}
+        onToggleRecording={isHost ? handleToggleRecording : undefined}
         recordingDurationSeconds={recDuration}
       />
 

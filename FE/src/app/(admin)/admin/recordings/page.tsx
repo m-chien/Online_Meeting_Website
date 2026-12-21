@@ -48,26 +48,36 @@ export default function AdminRecordingsPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
   const [reloadKey, setReloadKey] = React.useState(0);
+  const dateRangeInvalid = Boolean(fromDate && toDate && fromDate > toDate);
 
   React.useEffect(() => {
     let cancelled = false;
-    if (fromDate && toDate && fromDate > toDate) {
-      setLoading(false);
-      setError("");
+    if (dateRangeInvalid) {
+      void Promise.resolve().then(() => {
+        if (!cancelled) {
+          setLoading(false);
+          setError("");
+        }
+      });
       return () => {
         cancelled = true;
       };
     }
-    setLoading(true);
-    setError("");
-    adminApi.listRecordings({
-      page,
-      size: 20,
-      keyword,
-      meetingId,
-      from: toStartInstant(fromDate),
-      to: toEndInstant(toDate),
-    })
+    void Promise.resolve()
+      .then(() => {
+        if (!cancelled) {
+          setLoading(true);
+          setError("");
+        }
+        return adminApi.listRecordings({
+          page,
+          size: 20,
+          keyword,
+          meetingId,
+          from: toStartInstant(fromDate),
+          to: toEndInstant(toDate),
+        });
+      })
       .then((data) => {
         if (!cancelled) setRecordingsPage(data);
       })
@@ -80,10 +90,9 @@ export default function AdminRecordingsPage() {
     return () => {
       cancelled = true;
     };
-  }, [fromDate, keyword, meetingId, page, reloadKey, toDate]);
+  }, [dateRangeInvalid, fromDate, keyword, meetingId, page, reloadKey, toDate]);
 
   const recordings = recordingsPage?.content ?? [];
-  const dateRangeInvalid = Boolean(fromDate && toDate && fromDate > toDate);
 
   return (
     <section className="mx-auto w-full max-w-7xl space-y-6">

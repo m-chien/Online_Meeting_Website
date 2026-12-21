@@ -171,6 +171,10 @@ export default function SchedulePage() {
   };
 
   const openScheduleModalForDate = (targetDateKey?: string) => {
+    if (isBlockedFromAction()) {
+      notifyBlocked(isVietnamese);
+      return;
+    }
     const freshSlot = getDefaultScheduleSlot();
     const chosen = targetDateKey && targetDateKey >= todayStr ? targetDateKey : freshSlot.date;
     setDate(chosen);
@@ -183,6 +187,12 @@ export default function SchedulePage() {
   const handleCreateScheduledMeeting = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+
+    if (isBlockedFromAction()) {
+      notifyBlocked(isVietnamese);
+      setScheduleDialogOpen(false);
+      return;
+    }
 
     if (!title.trim()) {
       setFormError(isVietnamese ? "Vui lòng nhập tiêu đề cuộc họp." : "Please enter a meeting title.");
@@ -268,11 +278,11 @@ export default function SchedulePage() {
       toast.success(
         invitedCount > 0
           ? isVietnamese
-            ? `Đã đặt lịch họp (${created.meetingCode}) và gửi ${invitedCount} email mời.`
-            : `Meeting scheduled (${created.meetingCode}) with ${invitedCount} invitation(s).`
+            ? `Đã lưu lịch họp (${created.meetingCode}) và gửi ${invitedCount} email mời. Phòng sẽ tự mở đúng giờ.`
+            : `Meeting scheduled (${created.meetingCode}) with ${invitedCount} invitation(s). The room will open at its start time.`
           : isVietnamese
-          ? `Đã đặt lịch họp thành công (${created.meetingCode}).`
-          : `Meeting scheduled (${created.meetingCode}).`
+          ? `Đã lưu lịch họp (${created.meetingCode}). Phòng sẽ tự mở đúng giờ.`
+          : `Meeting scheduled (${created.meetingCode}). The room will open at its start time.`
       );
     } catch (err) {
       const msg =

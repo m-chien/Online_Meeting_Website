@@ -85,6 +85,12 @@ public class AuthService {
             throw new InvalidTokenException("Refresh token is expired or revoked");
         }
 
+        if (!refreshToken.getUser().isEnabled()) {
+            refreshToken.setRevokedAt(Instant.now());
+            refreshTokenRepository.save(refreshToken);
+            throw new InvalidTokenException("This account has been disabled");
+        }
+
         // Revoke old token
         refreshToken.setRevokedAt(Instant.now());
         refreshTokenRepository.save(refreshToken);
@@ -140,6 +146,10 @@ public class AuthService {
     }
 
     private AuthResult createAuthResult(final AppUser user) {
+        if (!user.isEnabled()) {
+            throw new BusinessException("ACCOUNT_DISABLED", "This account has been disabled", HttpStatus.FORBIDDEN);
+        }
+
         final String accessToken = jwtTokenProvider.generateAccessToken(
                 user.getId(),
                 user.getEmail(),

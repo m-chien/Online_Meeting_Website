@@ -135,6 +135,8 @@ public class AdminService {
 
     public AdminMeetingResponse getMeeting(final String id) {
         final Meeting meeting = meetingRepository.findById(id)
+                .or(() -> meetingRepository.findByMeetingCode(id))
+                .or(() -> meetingRepository.findByMeetingCodeIgnoreCase(id))
                 .orElseThrow(() -> new ResourceNotFoundException("Meeting", "id", id));
         return AdminMeetingResponse.fromEntity(meeting);
     }

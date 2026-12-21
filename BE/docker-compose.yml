@@ -37,6 +37,21 @@ services:
       - redis-data:/data
     command: ["redis-server", "--appendonly", "yes"]
 
+  # S3-compatible storage for meeting recordings
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: meetspace-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
+    volumes:
+      - minio-data:/data
+
   # LiveKit WebRTC Server (Local Testing)
   livekit:
     image: livekit/livekit-server:latest
@@ -58,6 +73,7 @@ services:
     depends_on:
       - mongodb
       - redis
+      - minio
     ports:
       - "8080:8080"
     environment:
@@ -68,6 +84,10 @@ services:
       - MONGODB_URI=mongodb://mongodb:27017/meetspace
       - REDIS_HOST=redis
       - REDIS_PORT=6379
+      - MINIO_ENDPOINT=http://minio:9000
+      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY in .env}
+      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY in .env}
+      - MINIO_BUCKET=meetspace-recordings
       - JWT_SECRET=meetspace-very-secret-jwt-key-256-bits-long-change-in-production!
       - LIVEKIT_URL=http://livekit:7880
       - LIVEKIT_API_KEY=devkey
@@ -77,3 +97,4 @@ services:
 volumes:
   mongodb-data:
   redis-data:
+  minio-data:

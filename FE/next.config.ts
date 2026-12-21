@@ -10,7 +10,7 @@ const cspDirectives = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data: https://fonts.gstatic.com",
-  "media-src 'self' blob:",
+  `media-src 'self' blob: ${apiOrigin} ${backendInternal}`,
   `connect-src 'self' ${apiOrigin} ${backendInternal} ${wsOrigin} https: wss: stun: turn: turns:`,
   "frame-ancestors 'none'",
   "base-uri 'self'",

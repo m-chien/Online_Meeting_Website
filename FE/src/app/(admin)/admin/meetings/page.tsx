@@ -49,26 +49,36 @@ export default function AdminMeetingsPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
   const [reloadKey, setReloadKey] = React.useState(0);
+  const dateRangeInvalid = Boolean(fromDate && toDate && fromDate > toDate);
 
   React.useEffect(() => {
     let cancelled = false;
-    if (fromDate && toDate && fromDate > toDate) {
-      setLoading(false);
-      setError("");
+    if (dateRangeInvalid) {
+      void Promise.resolve().then(() => {
+        if (!cancelled) {
+          setLoading(false);
+          setError("");
+        }
+      });
       return () => {
         cancelled = true;
       };
     }
-    setLoading(true);
-    setError("");
-    adminApi.listMeetings({
-      page,
-      size: 20,
-      keyword,
-      status: status || undefined,
-      from: toStartInstant(fromDate),
-      to: toEndInstant(toDate),
-    })
+    void Promise.resolve()
+      .then(() => {
+        if (!cancelled) {
+          setLoading(true);
+          setError("");
+        }
+        return adminApi.listMeetings({
+          page,
+          size: 20,
+          keyword,
+          status: status || undefined,
+          from: toStartInstant(fromDate),
+          to: toEndInstant(toDate),
+        });
+      })
       .then((data) => {
         if (!cancelled) setMeetingsPage(data);
       })
@@ -81,10 +91,9 @@ export default function AdminMeetingsPage() {
     return () => {
       cancelled = true;
     };
-  }, [fromDate, keyword, page, reloadKey, status, toDate]);
+  }, [dateRangeInvalid, fromDate, keyword, page, reloadKey, status, toDate]);
 
   const meetings = meetingsPage?.content ?? [];
-  const dateRangeInvalid = Boolean(fromDate && toDate && fromDate > toDate);
 
   return (
     <section className="mx-auto w-full max-w-7xl space-y-6">

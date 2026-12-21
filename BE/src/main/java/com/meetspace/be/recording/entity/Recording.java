@@ -23,6 +23,10 @@ public class Recording {
     private String title;
     private String hostName;
     private String fileName;
+    /**
+     * Object key in the configured MinIO bucket. The BSON field name is retained
+     * to avoid a data migration for existing recording metadata.
+     */
     private String filePath;
     private String contentType;
     private long fileSizeBytes;

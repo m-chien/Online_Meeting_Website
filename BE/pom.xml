@@ -79,6 +79,19 @@
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
 
+        <!-- S3-compatible object storage for meeting recordings -->
+        <dependency>
+            <groupId>io.minio</groupId>
+            <artifactId>minio</artifactId>
+            <version>9.0.4</version>
+        </dependency>
+        <!-- OkHttp 5 requires Maven projects to choose the JVM variant explicitly. -->
+        <dependency>
+            <groupId>com.squareup.okhttp3</groupId>
+            <artifactId>okhttp-jvm</artifactId>
+            <version>5.5.1</version>
+        </dependency>
+
         <!-- LiveKit Java Server SDK -->
         <dependency>
             <groupId>io.livekit</groupId>
